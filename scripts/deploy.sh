@@ -139,7 +139,7 @@ recover() {
   if [[ -f "$current" ]]; then
     IFS= read -r committed < "$current" || return 1
   fi
-  if [[ -n "$next" && "$committed" == "$next" ]] && safe_release "$next"; then
+  if [[ -n "$next" && "$committed" == "$next" ]]; then
     restore="$next"
   elif [[ "$committed" == "$old" ]]; then
     restore="$old"
@@ -151,22 +151,30 @@ recover() {
   # Save the stopped state before running anything against the upgraded schema.
   for entry in "$bot" "$web"; do process_info "$entry" >/dev/null || return 1; done
   stop_pair && pm2 save --force || return 1
-  if [[ -n "$restore" ]] && safe_release "$restore" &&
-    (cd "$restore" && npx --no-install tsx scripts/check-unlink-release.ts) &&
-    activate "$restore" && pm2 save --force && wait_web "$restore" "$active_launch" && wait_bot "$restore" "$active_launch"; then
-    publish "$current" "$restore" && clear_journal && open_ingress "$restore" || return 1
-    return 0
+  local eligible=false release
+  for release in "$restore" "$old"; do
+    [[ -n "$release" ]] && safe_release "$release" || continue
+    eligible=true
+    # A failed schema check says nothing about files on disk. Keep the journal
+    # and retry only on a later invocation, including after a schema repair.
+    if ! (cd "$release" && npx --no-install tsx scripts/check-unlink-release.ts); then
+      echo "Проверка БД не прошла. Указатель и журнал сохранены для повторного восстановления." >&2
+      return 1
+    fi
+    if activate "$release" && pm2 save --force &&
+      wait_web "$release" "$active_launch" && wait_bot "$release" "$active_launch"; then
+      publish "$current" "$release" && clear_journal && open_ingress "$release" || return 1
+      return 0
+    fi
+    stop_pair && pm2 save --force || return 1
+    [[ "$release" != "$old" ]] || break
+  done
+  if [[ "$eligible" == true ]]; then
+    echo "Пригодный артефакт не запустился. Указатель и журнал сохранены." >&2
+  else
+    rm -f -- "$current" && clear_journal || return 1
+    echo "Безопасный артефакт отсутствует. Веб и воркер остановлены." >&2
   fi
-  if [[ "$restore" == "$next" && -n "$old" ]] && safe_release "$old" &&
-    stop_pair && pm2 save --force &&
-    (cd "$old" && npx --no-install tsx scripts/check-unlink-release.ts) &&
-    activate "$old" && pm2 save --force && wait_web "$old" "$active_launch" && wait_bot "$old" "$active_launch"; then
-    publish "$current" "$old" && clear_journal && open_ingress "$old" || return 1
-    return 0
-  fi
-  stop_pair && pm2 save --force || return 1
-  rm -f -- "$current" && clear_journal || return 1
-  echo "Безопасная пара недоступна. Веб и воркер остановлены." >&2
   return 1
 }
 

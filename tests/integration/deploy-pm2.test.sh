@@ -2,6 +2,9 @@
 set -euo pipefail
 
 script="$(realpath scripts/deploy.sh)"
+regression="${1:-}"
+if [[ "$regression" == --baseline ]]; then script="$(realpath "$2")"; fi
+[[ -n "${RECOVERY_PG_CONTAINER:-}" && -n "${RECOVERY_PG_URL:-}" ]]
 sandbox="$(mktemp -d)"
 export APP_DIR="$sandbox/app" PM2_HOME="$sandbox/pm2" FIXTURE="$sandbox"
 export DEPLOY_HEALTH_ATTEMPTS=30 DEPLOY_HEALTH_INTERVAL=0.2
@@ -11,6 +14,10 @@ export FIXTURE_WEB_PORT="$(node -e 'const s=require("node:net").createServer();s
 export DEPLOY_HEALTH_URL="http://127.0.0.1:$FIXTURE_WEB_PORT/login"
 real_pm2="$(command -v pm2)"
 export REAL_FIXTURE_PM2="$real_pm2"
+db_connections() {
+  docker exec "$RECOVERY_PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U seedtester -d postgres \
+    -c "ALTER DATABASE release_recovery_test WITH ALLOW_CONNECTIONS $1"
+}
 cleanup() {
   local result=$?
   if ((result)); then
@@ -19,6 +26,7 @@ cleanup() {
     done
   fi
   if [[ -s "$sandbox/nginx.pid" ]]; then nginx -p "$sandbox" -c "$sandbox/nginx.conf" -s quit || true; fi
+  db_connections true >/dev/null 2>&1 || true
   "$real_pm2" kill >/dev/null 2>&1 || true
   rm -rf -- "$sandbox"
   exit "$result"
@@ -104,6 +112,9 @@ cp drizzle/0057_telegram_report_prompt.sql "$APP_DIR/drizzle/"
 cp scripts/nginx/planimetrika-ingress.conf "$APP_DIR/scripts/nginx/"
 mkdir -p "$APP_DIR/app/api/internal/release-ready"
 cp app/api/internal/release-ready/route.ts "$APP_DIR/app/api/internal/release-ready/"
+cp scripts/check-unlink-release.ts "$APP_DIR/scripts/"
+mkdir -p "$APP_DIR/lib/db"
+cp lib/db/{client,schema}.ts "$APP_DIR/lib/db/"
 git -C "$APP_DIR" init -q
 git -C "$APP_DIR" add .
 git -C "$APP_DIR" -c user.name=Fixture -c user.email=fixture@test.local commit -qm fixture
@@ -127,7 +138,15 @@ switch (process.argv.slice(2).join(" ")) {
 JS
 cat > "$sandbox/bin/npx" <<'SH'
 #!/usr/bin/env bash
-exit 0
+set -euo pipefail
+if [[ "$*" == "--no-install tsx scripts/check-unlink-release.ts" ]]; then
+  export DATABASE_URL="$RECOVERY_PG_URL"
+  if node --import tsx scripts/check-unlink-release.ts; then exit 0; fi
+  if [[ -n "${INTERRUPT_RECOVERY_PID:-}" ]]; then kill -KILL "$INTERRUPT_RECOVERY_PID"; fi
+  exit 1
+fi
+# The isolated PostgreSQL fixture is migrated by CI before running this test.
+[[ "$*" == "--no-install drizzle-kit migrate" ]]
 SH
 cat > "$sandbox/bin/mv" <<'SH'
 #!/usr/bin/env bash
@@ -177,6 +196,44 @@ assert_pair() {
   ' "$dir"
 }
 assert_pair "$before"
+db_connections false
+expect_database_failure() {
+  if bash "$script" --recover-only > "$sandbox/recovery.out" 2>&1; then exit 1; fi
+  cat "$sandbox/recovery.out"
+  grep -F 'not currently accepting connections' "$sandbox/recovery.out"
+  assert_closed
+  pm2 jlist | node -e '
+    const live=JSON.parse(require("node:fs").readFileSync(0,"utf8"));
+    require("node:assert/strict").ok(!live.some(p=>["planimetrika","planimetrika-tg"].includes(p.name)));
+  '
+}
+expect_database_failure
+if [[ "$regression" == --baseline ]]; then
+  [[ ! -e "$current" && ! -e "$journal" ]]
+  db_connections true
+  if bash "$script" --recover-only; then exit 1; fi
+  assert_closed
+  echo "Reproduced original bug: PostgreSQL recovered but current and journal were lost."
+  exit 0
+fi
+assert_retained_release() {
+  [[ "$(cat "$current")" == "$before" && "$(cat "$journal")" == "$before" ]]
+  assert_closed
+}
+assert_retained_release
+expect_database_failure
+assert_retained_release
+status=0
+bash -c 'export INTERRUPT_RECOVERY_PID=$; exec bash "$@"' recovery "$script" --recover-only > "$sandbox/recovery.out" 2>&1 || status=$?
+[[ "$status" == 137 ]]
+grep -F 'not currently accepting connections' "$sandbox/recovery.out"
+assert_retained_release
+pm2 kill
+db_connections true
+bash "$script" --recover-only
+assert_pair "$before"
+echo "The same release recovered after repeated PostgreSQL refusal and KILL."
+
 if FAIL_FIRST_PM2_PING=yes bash "$script" --recover-only; then exit 1; fi
 assert_closed
 [[ "$(cat "$current")" == "$before" && ! -e "$journal" ]]
