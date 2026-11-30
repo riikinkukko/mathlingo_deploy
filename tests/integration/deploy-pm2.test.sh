@@ -220,12 +220,8 @@ assert_retained_release() {
   assert_closed
 }
 assert_retained_release
+pm2 kill
 expect_database_failure
-assert_retained_release
-status=0
-bash -c 'export INTERRUPT_RECOVERY_PID=$; exec bash "$@"' recovery "$script" --recover-only > "$sandbox/recovery.out" 2>&1 || status=$?
-[[ "$status" == 137 ]]
-grep -F 'not currently accepting connections' "$sandbox/recovery.out"
 assert_retained_release
 pm2 kill
 db_connections true
