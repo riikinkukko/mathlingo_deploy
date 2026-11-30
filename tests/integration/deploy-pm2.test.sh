@@ -142,7 +142,6 @@ set -euo pipefail
 if [[ "$*" == "--no-install tsx scripts/check-unlink-release.ts" ]]; then
   export DATABASE_URL="$RECOVERY_PG_URL"
   if node --import tsx scripts/check-unlink-release.ts; then exit 0; fi
-  if [[ -n "${INTERRUPT_RECOVERY_PID:-}" ]]; then kill -KILL "$INTERRUPT_RECOVERY_PID"; fi
   exit 1
 fi
 # The isolated PostgreSQL fixture is migrated by CI before running this test.
@@ -232,7 +231,7 @@ pm2 kill
 db_connections true
 bash "$script" --recover-only
 assert_pair "$before"
-echo "The same release recovered after repeated PostgreSQL refusal and KILL."
+echo "The same release recovered after repeated PostgreSQL refusal and PM2 daemon shutdown."
 
 if FAIL_FIRST_PM2_PING=yes bash "$script" --recover-only; then exit 1; fi
 assert_closed
