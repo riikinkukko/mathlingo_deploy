@@ -11,7 +11,7 @@ const previousSlots = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, null, 14, 15, 16, nul
 export function newMockItems(bank: Problem[], variant: number, part2: boolean): MockAttemptItem[] {
   const reference = referenceItems(part2);
   if (variant === REFERENCE_VARIANT) return reference;
-  const pools = buildPools(bank);
+  const pools = buildPools(bank.map((problem) => ({ ...problem, egeTaskNumber: problem.egeTaskNumber })));
   const byId = new Map(bank.map((p) => [p.id, p]));
   const used = new Set<string>();
   return reference.map((item) => {
