@@ -27,6 +27,7 @@ import {
 import {
   isReferenceAttempt, isShortMockItem, mockAttemptMax, mockExamMax, mockItemCriteria, mockItemMax, mockModeInfo,
 } from "@/lib/mock-attempt-format";
+import { summarizeMockVariant } from "@/lib/mock-summary";
 import { REFERENCE_VARIANT } from "@/lib/mock-reference-id";
 import { mobileProblem } from "./api";
 import { diagramSvg } from "./diagram-svg";
@@ -34,20 +35,16 @@ import { diagramSvg } from "./diagram-svg";
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 
 export async function mockListPayload(user: User, allowReference = false) {
-  const attempts = await listMockAttempts(user.id);
+  const attempts = (await listMockAttempts(user.id)).filter((a) => allowReference || !isReferenceAttempt(a.items));
   const variants = Array.from({ length: MOCK_VARIANT_COUNT }, (_, i) => {
     const v = i + 1;
-    const mine = attempts.filter((a) => a.variant === v && isReferenceAttempt(a.items) === (allowReference && v === REFERENCE_VARIANT));
-    const best = mine
-      .filter((a) => a.finishedAt && a.mode !== "part1" && a.testScore != null)
-      .reduce<number | null>((m, a) => (m == null || a.testScore! > m ? a.testScore! : m), null);
-    return { variant: v, locked: !canOpenVariant(user, v), best, tries: mine.length };
+    return { variant: v, locked: !canOpenVariant(user, v), ...summarizeMockVariant(attempts, v) };
   });
   const active = attempts.find((a) => !a.finishedAt);
   return {
     allVariants: mockAccess(user).all,
     freeVariants: FREE_VARIANTS,
-    modes: (Object.keys(MOCK_MODES) as (keyof typeof MOCK_MODES)[]).map((k) => ({ id: k, ...MOCK_MODES[k] })),
+    modes: (Object.keys(MOCK_MODES) as (keyof typeof MOCK_MODES)[]).map((k) => ({ id: k, ...mockModeInfo(k, allowReference) })),
     referenceVariant: allowReference ? REFERENCE_VARIANT : null,
     referenceModes: allowReference
       ? (Object.keys(MOCK_MODES) as (keyof typeof MOCK_MODES)[]).map((id) => ({ id, ...mockModeInfo(id, true) }))

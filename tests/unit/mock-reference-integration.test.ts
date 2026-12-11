@@ -14,7 +14,8 @@ import { db } from "../../lib/db/client";
 import * as schema from "../../lib/db/schema";
 import { maxPointsForTask } from "../../lib/ege-points";
 import { mockItemMax } from "../../lib/mock-attempt-format";
-import { getMockAttempt, getMockProblems, startMock } from "../../lib/mock-queries";
+import { getMockAttempt, getMockProblems, startMock, finishMock, saveMockProgress } from "../../lib/mock-queries";
+import { buildPools, buildVariant } from "../../lib/mock-exam";
 import { referenceItems } from "../../lib/mock-reference";
 import { getPendingReviewsForTeacher } from "../../lib/queries";
 import { cleanup, makeUser } from "../helpers";
@@ -89,8 +90,12 @@ test("мобильный API: новая работа, бланк, сохран�
 
 test("история: существующий №13 остаётся кратким, параллельный старт открывает одну попытку", async () => {
   const user = await makeUser();
-  const legacy = await startMock(user, 1, "free", false);
-  assert.ok("id" in legacy);
+  const legacy = { id: `legacy_${user.id}` };
+  const bank = await db.select().from(schema.problems);
+  await db.insert(schema.mockAttempts).values({
+    id: legacy.id, studentId: user.id, variant: 1, mode: "free",
+    items: buildVariant(buildPools(bank), 1),
+  });
   const existing = (await getMockAttempt(legacy.id, user.id))!;
   const n13 = existing.items.find((item) => item.n === 13)!;
   const n20 = existing.items.find((item) => item.n === 20)!;
@@ -112,6 +117,41 @@ test("история: существующий №13 остаётся кратк
   const [created] = concurrent.filter((entry) => "id" in entry);
   assert.equal(concurrent.filter((entry) => "id" in entry).length, 1);
   assert.ok(concurrent.some((entry) => "activeId" in entry && entry.activeId === created.id));
+});
+
+test("все варианты создают полный формат, повтор не перезаписывает историю", async () => {
+  const teacher = await makeUser({ role: "TEACHER" });
+  const user = await makeUser({ teacherId: teacher.id });
+  for (let variant = 1; variant <= 20; variant++) {
+    const start = await startMock(user, variant, "full");
+    assert.ok("id" in start);
+    const attempt = (await getMockAttempt(start.id, user.id))!;
+    assert.deepEqual(attempt.items.map((item) => item.n), Array.from({ length: 19 }, (_, i) => i + 1));
+    assert.equal(new Set(attempt.items.map((item) => item.problemId)).size, 19);
+    assert.deepEqual(attempt.items.map((item) => item.reference?.problem.answerType),
+      [...Array<string>(12).fill("NUMBER"), ...Array<string>(7).fill("DETAILED")]);
+    assert.equal(attempt.items.reduce((sum, item) => sum + mockItemMax(item), 0), 32);
+    assert.equal(attempt.deadlineAt!.getTime() - attempt.startedAt.getTime(), 235 * 60_000);
+    assert.deepEqual(attempt.answers, {});
+    if (variant === 2) {
+      assert.ok(attempt.items.some((item) => !item.problemId.startsWith("EQV1-01-")));
+      const [a, b] = attempt.items;
+      await Promise.all([
+        saveMockProgress(user, attempt.id, { answers: { [a.problemId]: "1" } }),
+        saveMockProgress(user, attempt.id, { answers: { [b.problemId]: "2" } }),
+      ]);
+      assert.deepEqual((await getMockAttempt(attempt.id, user.id))?.answers, { [a.problemId]: "1", [b.problemId]: "2" });
+    }
+    await finishMock(user, start.id);
+  }
+  const restart = await startMock(user, 2, "full");
+  assert.ok("id" in restart);
+  const resumed = await startMock(user, 2, "full");
+  assert.deepEqual(resumed, { activeId: restart.id });
+  const available = await (await list(await request(user, "?format=2027"))).json();
+  assert.equal(available.variants[1].tries, 2);
+  assert.equal(available.history.length, 20);
+  assert.deepEqual((await getMockAttempt(restart.id, user.id))?.answers, {});
 });
 
 test("репетитор получает критерии нового №14, может поставить 3 балла, итог пересчитывается", async () => {

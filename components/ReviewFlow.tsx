@@ -106,7 +106,9 @@ export default function ReviewFlow({
         status={solved ? "solved" : "unsolved"}
         allowHints
         source="review"
-        onSolved={() => handleSolved(current.problem.id)}
+        onSolved={() => {
+          if (mode !== "mistakes" || current.problem.answerType !== "DETAILED") handleSolved(current.problem.id);
+        }}
         onWrong={() => setCombo(0)}
       />
 

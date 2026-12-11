@@ -140,7 +140,7 @@ export interface MockListPayload {
   referenceModes?: MockListPayload["modes"] | null;
   scaleIsEstimate: boolean;
   targetScore: number | null;
-  variants: { variant: number; locked: boolean; best: number | null; tries: number }[];
+  variants: { variant: number; locked: boolean; best: number | null; tries: number; last: number | null; lastPart1: boolean; bestPart1: number | null }[];
   active: { id: string; variant: number; mode: string; answered: number; total: number; deadlineAt: string | null } | null;
   history: { id: string; variant: number; mode: string; finishedAt: string; testScore: number; primaryScore: number; part2Pending: number }[];
 }
@@ -235,6 +235,7 @@ export interface HomeworkDetail {
 }
 
 export interface MistakeItem {
+  revision: string;
   problem: MobileProblem;
   skillId: string | null;
   skillTitle: string;

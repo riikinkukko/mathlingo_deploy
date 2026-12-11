@@ -56,17 +56,31 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
     since.current = t;
   }, [pid]);
 
-  const latest = useRef({ answers, flags });
-  latest.current = { answers, flags };
+  const answerPatch = useRef<Record<string, string>>({});
+  const flagPatch = useRef<string[] | undefined>(undefined);
+  const inFlight = useRef<Promise<unknown> | null>(null);
   const save = useCallback(async () => {
+    if (inFlight.current) return;
     flushTime();
     setSaveState("saving");
     try {
       const timeSpent = Object.fromEntries(Object.entries(time.current).map(([k, v]) => [k, Math.round(v)]));
-      await api(`/api/m/mocks/${data.id}`, { method: "PATCH", body: { ...latest.current, timeSpent } });
+      const submittedAnswers = { ...answerPatch.current };
+      const submittedFlags = flagPatch.current;
+      const request = api(`/api/m/mocks/${data.id}`, {
+        method: "PATCH", body: { answers: submittedAnswers, flags: submittedFlags, timeSpent },
+      });
+      inFlight.current = request;
+      await request;
+      for (const [id, value] of Object.entries(submittedAnswers)) {
+        if (answerPatch.current[id] === value) delete answerPatch.current[id];
+      }
+      if (flagPatch.current === submittedFlags) flagPatch.current = undefined;
       setSaveState("saved");
     } catch {
       setSaveState("error");
+    } finally {
+      inFlight.current = null;
     }
   }, [data.id, flushTime]);
 
@@ -92,6 +106,7 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   function setAnswer(value: string) {
     if (!pid || expired) return;
+    answerPatch.current[pid] = value;
     setAnswers((a) => {
       const n = { ...a };
       if (value) n[pid] = value;
@@ -127,7 +142,10 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
     flushTime();
     try {
       const timeSpent = Object.fromEntries(Object.entries(time.current).map(([k, v]) => [k, Math.round(v)]));
-      await api(`/api/m/mocks/${data.id}/finish`, { body: expired ? {} : { answers, flags, timeSpent } });
+      await inFlight.current?.catch(() => undefined);
+      await api(`/api/m/mocks/${data.id}/finish`, {
+        body: expired ? {} : { answers: { ...answerPatch.current }, flags: flagPatch.current, timeSpent },
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       qc.invalidateQueries({ queryKey: ["mocks"] });
       qc.invalidateQueries({ queryKey: ["home"] });
@@ -199,7 +217,9 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
             <Pressable
               onPress={() => {
                 if (!pid) return;
-                setFlags((f) => (f.includes(pid) ? f.filter((x) => x !== pid) : [...f, pid]));
+                const next = flags.includes(pid) ? flags.filter((x) => x !== pid) : [...flags, pid];
+                flagPatch.current = next;
+                setFlags(next);
                 void save();
               }}
               style={{ borderWidth: 2, borderColor: flagged ? C.amber : C.line, backgroundColor: flagged ? C.amberLight : C.white, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 }}

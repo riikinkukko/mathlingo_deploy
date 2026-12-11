@@ -11,8 +11,8 @@ import {
   isMockMode,
 } from "@/lib/mock-exam";
 import { isStandaloneStudent } from "@/lib/queries";
-import { isReferenceAttempt, mockAttemptMax } from "@/lib/mock-attempt-format";
-import { REFERENCE_VARIANT } from "@/lib/mock-reference-id";
+import { mockAttemptMax } from "@/lib/mock-attempt-format";
+import { summarizeMockVariant } from "@/lib/mock-summary";
 
 function dateLabel(d: Date | string) {
   return new Date(d).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow", day: "numeric", month: "short" });
@@ -30,11 +30,7 @@ export default async function MockListPage() {
 
   const variants: VariantCard[] = Array.from({ length: MOCK_VARIANT_COUNT }, (_, i) => {
     const v = i + 1;
-    const mine = attempts.filter((a) => a.variant === v && isReferenceAttempt(a.items) === (v === REFERENCE_VARIANT));
-    const best = mine
-      .filter((a) => a.finishedAt && a.mode !== "part1" && a.testScore != null)
-      .reduce<number | null>((m, a) => (m == null || a.testScore! > m ? a.testScore! : m), null);
-    return { variant: v, locked: !canOpenVariant(user, v), best, tries: mine.length };
+    return { variant: v, locked: !canOpenVariant(user, v), ...summarizeMockVariant(attempts, v) };
   });
 
   const chronological = [...fullFinished].reverse();
@@ -56,7 +52,7 @@ export default async function MockListPage() {
           <header>
             <h1 className="font-display text-2xl font-black text-ink">Пробники ЕГЭ</h1>
             <p className="mt-1.5 text-sm text-ink-soft">
-              Вариант 1 содержит 19 заданий по утверждённому формату ЕГЭ-2027. Варианты 2–20 доступны для тренировки.
+              В каждом новом полном пробнике 19 заданий и 235 минут. Максимум — 32 первичных балла.
               После сдачи — разбор и время на каждое задание.
             </p>
           </header>

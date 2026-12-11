@@ -46,7 +46,7 @@ export default async function StudentShell({
     getUnreadNotificationCount(user.id),
     getDueReviewCount(user.id),
     getHomeworksForStudent(user.id),
-    getMistakesForStudent(user.id),
+    getMistakesForStudent(user.id, true),
   ]);
   const hwStatuses = await Promise.all(allHw.map((h) => homeworkStatus(h, user.id)));
   const pendingHwCount = allHw.filter((_, i) => !hwStatuses[i].complete).length;

@@ -96,7 +96,7 @@ export default async function StudentDashboard(
     getWeakSkillsForStudent(user.id),
     getNotificationsForUser(user.id),
     getUnreadNotificationCount(user.id),
-    getMistakesForStudent(user.id),
+    getMistakesForStudent(user.id, true),
     getHomeworksForStudent(user.id),
     getDueReviewCount(user.id),
     // Занятия есть только у учеников репетитора.

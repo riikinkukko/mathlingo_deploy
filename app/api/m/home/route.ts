@@ -44,7 +44,7 @@ export async function GET(req: Request) {
       computeStreak(user.id),
       computeDailyGoal(user.id),
       getDueReviewCount(user.id),
-      getMistakesForStudent(user.id),
+      getMistakesForStudent(user.id, true),
       getHomeworksForStudent(user.id),
       getActiveMock(user.id),
       user.teacherId ? getUserById(user.teacherId) : Promise.resolve(undefined),

@@ -109,8 +109,9 @@ export default function MockRunner({
   }, [pid, expired]);
 
   // ---------- Автосохранение ----------
-  const stateRef = useRef({ answers, flags });
-  stateRef.current = { answers, flags };
+  const answerPatch = useRef<Record<string, string>>({});
+  const flagPatch = useRef<string[] | undefined>(undefined);
+  const inFlight = useRef<Promise<unknown> | null>(null);
   const savingRef = useRef(false);
   const dirtyRef = useRef(false);
 
@@ -125,12 +126,23 @@ export default function MockRunner({
     setSave("saving");
     const timeSpent = Object.fromEntries(Object.entries(timeRef.current).map(([k, v]) => [k, Math.round(v)]));
     try {
-      const res = await saveMockProgressAction(mockId, { ...stateRef.current, timeSpent });
+      const submittedAnswers = { ...answerPatch.current };
+      const submittedFlags = flagPatch.current;
+      const request = saveMockProgressAction(mockId, { answers: submittedAnswers, flags: submittedFlags, timeSpent });
+      inFlight.current = request;
+      const res = await request;
+      if ("ok" in res) {
+        for (const [id, value] of Object.entries(submittedAnswers)) {
+          if (answerPatch.current[id] === value) delete answerPatch.current[id];
+        }
+        if (flagPatch.current === submittedFlags) flagPatch.current = undefined;
+      }
       setSave("error" in res ? "error" : dirtyRef.current ? "dirty" : "saved");
     } catch {
       setSave("error");
     } finally {
       savingRef.current = false;
+      inFlight.current = null;
     }
     if (dirtyRef.current) void doSave();
   }, [mockId, flushTime]);
@@ -217,6 +229,7 @@ export default function MockRunner({
   }, [go, index, finishOpen]);
 
   function setAnswer(problemId: string, value: string) {
+    answerPatch.current[problemId] = value;
     setAnswers((prev) => {
       const next = { ...prev };
       if (value) next[problemId] = value;
@@ -227,7 +240,9 @@ export default function MockRunner({
   }
 
   function toggleFlag(problemId: string) {
-    setFlags((prev) => (prev.includes(problemId) ? prev.filter((f) => f !== problemId) : [...prev, problemId]));
+    const next = flags.includes(problemId) ? flags.filter((f) => f !== problemId) : [...flags, problemId];
+    flagPatch.current = next;
+    setFlags(next);
     markDirty();
   }
 
@@ -237,7 +252,10 @@ export default function MockRunner({
     flushTime();
     const timeSpent = Object.fromEntries(Object.entries(timeRef.current).map(([k, v]) => [k, Math.round(v)]));
     try {
-      const res = await finishMockAction(mockId, expired ? undefined : { answers, flags, timeSpent });
+      await inFlight.current?.catch(() => undefined);
+      const res = await finishMockAction(mockId, expired ? undefined : {
+        answers: { ...answerPatch.current }, flags: flagPatch.current, timeSpent,
+      });
       if ("error" in res) {
         setFinishError(res.error);
         setFinishing(false);

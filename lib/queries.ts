@@ -25,7 +25,8 @@ import { EXAM_ACCESS_UNTIL } from "./exam-plan";
 import { RENEWAL_MAX_ATTEMPTS } from "./renewal-rules";
 import { maxPointsForTask } from "./ege-points";
 import { isReferenceProblem } from "./mock-reference-id";
-import type { MockAttemptItem } from "./mock-attempt-format";
+import { mockItemMax, type MockAttemptItem } from "./mock-attempt-format";
+import { mistakeVerdict } from "./mistake-status";
 import { markReviewOrderPaid, notifyReviewers } from "./paid-review";
 import { LOGIN_WINDOW_MIN, loginBlockReason, loginFailureKeys } from "./login-limits";
 import { rewardReferralOnPayment, recordPromoPayment, REFERRAL_BONUS_DAYS, type ReferralReward } from "./promo";
@@ -592,53 +593,76 @@ export interface MistakeEntry {
   wrongAttempts: number;
   lastWrongAnswer: string;
   lastAttemptAt: string;
-  resolved: boolean; // решил ли в итоге верно
+  resolved: boolean;
+  revision: string;
 }
 
-/** Список задач, где ученик ошибался — для секции "Разбор ошибок" у учителя. */
-export async function getMistakesForStudent(studentId: string): Promise<MistakeEntry[]> {
+type MistakeReadExecutor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Состояние вычисляется по истории попыток. Скрытие действует только в кабинете ученика. */
+export async function getMistakesForStudent(
+  studentId: string, visibleOnly = false, executor: MistakeReadExecutor = db,
+): Promise<MistakeEntry[]> {
   const attempts = (
-    await db.select().from(schema.attempts).where(eq(schema.attempts.studentId, studentId))
+    await executor.select().from(schema.attempts).where(eq(schema.attempts.studentId, studentId))
+      .orderBy(asc(schema.attempts.createdAt), asc(schema.attempts.id))
   ).map(mapAttempt);
-
-  const byProblem = new Map<string, Attempt[]>();
-  for (const a of attempts) {
-    if (!byProblem.has(a.problemId)) byProblem.set(a.problemId, []);
-    byProblem.get(a.problemId)!.push(a);
+  const related = attempts.filter((a) => a.source === "mock" && a.reviewStatus);
+  const mocks = related.length ? await executor.select({
+    items: schema.mockAttempts.items, part2Attempts: schema.mockAttempts.part2Attempts, selfScores: schema.mockAttempts.selfScores,
+  }).from(schema.mockAttempts).where(eq(schema.mockAttempts.studentId, studentId)) : [];
+  const mockGrades = new Map<string, { max: number; self?: number }>();
+  for (const mock of mocks) {
+    for (const item of mock.items) {
+      const attemptId = mock.part2Attempts[item.problemId];
+      if (attemptId) mockGrades.set(attemptId, { max: mockItemMax(item), self: mock.selfScores[item.problemId] });
+    }
   }
-  // Читаем только задачи с ошибками и их навыки, а не всю программу: функцию
-  // зовёт StudentShell на каждой странице ученика (счётчик «Ошибки»).
-  const wrongIds = [...byProblem]
-    .filter(([, list]) => list.some((a) => !a.isCorrect && !a.reviewStatus))
-    .map(([id]) => id);
-  if (wrongIds.length === 0) return [];
-  const problems = (await db.select().from(schema.problems).where(inArray(schema.problems.id, wrongIds))).map(mapProblem);
-  const skillIds = [...new Set(problems.map((p) => p.skillId).filter((x): x is string => !!x))];
-  const skillRows = skillIds.length ? await db.select().from(schema.skills).where(inArray(schema.skills.id, skillIds)) : [];
-  const chapterIds = [...new Set(skillRows.map((s) => s.subtopicId))];
-  const chapterRows = chapterIds.length
-    ? await db.select().from(schema.subtopics).where(inArray(schema.subtopics.id, chapterIds))
-    : [];
-
-  const entries: MistakeEntry[] = [];
-  for (const [problemId, problemAttempts] of byProblem) {
-    // DETAILED-попытки живут в своём workflow (см. getPendingReviewsForTeacher) —
-    // не мешаем их в общий разбор ошибок.
-    const wrong = problemAttempts.filter((a) => !a.isCorrect && !a.reviewStatus);
-    if (wrong.length === 0) continue;
-    const problem = problems.find((p) => p.id === problemId);
+  const problemIds = [...new Set(attempts.filter((a) =>
+    !a.isCorrect || a.reviewScore !== undefined || mockGrades.has(a.id)
+  ).map((a) => a.problemId))];
+  if (!problemIds.length) return [];
+  const problems = (await executor.select().from(schema.problems).where(inArray(schema.problems.id, problemIds))).map(mapProblem);
+  const byId = new Map(problems.map((p) => [p.id, p]));
+  const skillIds = [...new Set(problems.flatMap((p) => p.skillId ? [p.skillId] : []))];
+  const skills = skillIds.length ? await executor.select().from(schema.skills).where(inArray(schema.skills.id, skillIds)) : [];
+  const chapterIds = [...new Set(skills.map((s) => s.subtopicId))];
+  const chapters = chapterIds.length ? await executor.select().from(schema.subtopics).where(inArray(schema.subtopics.id, chapterIds)) : [];
+  const skillMap = new Map(skills.map((s) => [s.id, s]));
+  const chapterMap = new Map(chapters.map((c) => [c.id, c]));
+  const hidden = visibleOnly ? await executor.select().from(schema.mistakeDismissals)
+    .where(eq(schema.mistakeDismissals.studentId, studentId)) : [];
+  const hiddenById = new Map(hidden.map((h) => [h.problemId, h.revision]));
+  const verdicts = new Map<string, { wrong: number; lastWrong?: Attempt; latest: Attempt; correct: boolean; self?: number }>();
+  for (const attempt of attempts) {
+    const problem = byId.get(attempt.problemId);
     if (!problem) continue;
-    const skill = skillRows.find((s) => s.id === problem.skillId);
-    const chapter = skill ? chapterRows.find((c) => c.id === skill.subtopicId) : undefined;
-    const lastWrong = wrong[wrong.length - 1];
+    const mock = mockGrades.get(attempt.id);
+    const max = mock?.max ?? (problem.egeTaskNumber ? maxPointsForTask(problem.egeTaskNumber, problem.id) : undefined);
+    const correct = mistakeVerdict(attempt, max, mock?.self);
+    if (correct === null) continue;
+    const prev = verdicts.get(problem.id);
+    verdicts.set(problem.id, {
+      wrong: (prev?.wrong ?? 0) + Number(!correct),
+      lastWrong: correct ? prev?.lastWrong : attempt,
+      latest: attempt, correct, self: mock?.self,
+    });
+  }
+  const entries: MistakeEntry[] = [];
+  for (const problem of problems) {
+    const state = verdicts.get(problem.id);
+    if (!state?.lastWrong) continue;
+    const { latest, lastWrong, correct, self } = state;
+    const revision = JSON.stringify([latest.id, latest.reviewStatus, latest.reviewScore, self, correct]);
+    if (hiddenById.get(problem.id) === revision) continue;
+    const skill = problem.skillId ? skillMap.get(problem.skillId) : undefined;
     entries.push({
-      problem,
+      problem, revision, resolved: correct,
       skillTitle: skill?.title ?? "—",
-      chapterTitle: chapter?.title ?? "—",
-      wrongAttempts: wrong.length,
+      chapterTitle: skill ? chapterMap.get(skill.subtopicId)?.title ?? "—" : "—",
+      wrongAttempts: state.wrong,
       lastWrongAnswer: lastWrong.answer,
-      lastAttemptAt: lastWrong.createdAt,
-      resolved: problemAttempts.some((a) => a.isCorrect),
+      lastAttemptAt: latest.createdAt,
     });
   }
   return entries.sort((a, b) => b.lastAttemptAt.localeCompare(a.lastAttemptAt));
@@ -1862,6 +1886,13 @@ export async function canStudentAccessProblem(
   if (source === "assignment") {
     const assignments = await getHomeworksForStudent(user.id);
     return assignments.some((h) => h.problemIds.includes(problem.id));
+  }
+  if (source === "review") {
+    const [previous] = await db.select({ id: schema.attempts.id }).from(schema.attempts)
+      .where(and(eq(schema.attempts.studentId, user.id), eq(schema.attempts.problemId, problem.id),
+        or(eq(schema.attempts.source, "mock"), eq(schema.attempts.source, "assignment"))))
+      .limit(1);
+    if (previous) return true;
   }
   // Авторская задача репетитора (без навыка) доступна только из задания или
   // из повторения, если ученик уже решал её там; в уроке — нет.

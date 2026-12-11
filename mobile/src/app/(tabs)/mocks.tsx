@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { say } from "@/lib/alert";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from "react-native-reanimated";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorText } from "@/lib/api";
 import type { MockListPayload } from "@/lib/types";
@@ -16,6 +16,8 @@ import { C, R } from "@/theme";
 export default function MocksScreen() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["mocks"], queryFn: () => api<MockListPayload>("/api/m/mocks?format=2027") });
+  const { refetch } = q;
+  useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
   const [picked, setPicked] = useState<number | null>(null);
   const [mode, setMode] = useState<"full" | "part1" | "free">("full");
   const insets = useSafeAreaInsets();
@@ -45,9 +47,7 @@ export default function MocksScreen() {
     <Screen onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <H1>Пробники ЕГЭ</H1>
       <T color={C.inkSoft}>
-        {d.referenceVariant
-          ? `Вариант ${d.referenceVariant} содержит 19 заданий по утверждённому формату ЕГЭ-2027. Остальные варианты — тренировочные.`
-          : "Тренировочные варианты с бланком ответов, таймером и разбором после сдачи."}
+        В каждом новом полном пробнике 19 заданий, 235 минут и максимум 32 первичных балла.
       </T>
       {d.active ? (
         <Card onPress={() => router.push(`/mock/${d.active!.id}`)} style={{ backgroundColor: C.pineDark, borderColor: C.pineDark, gap: 4 }}>
@@ -171,7 +171,7 @@ export default function MocksScreen() {
           <T size={13} color={C.inkSoft}>
             Ответы не проверяются до сдачи — как на экзамене. Можно закрыть приложение и продолжить позже.
           </T>
-          {(picked === d.referenceVariant ? d.referenceModes ?? d.modes : d.modes).map((m) => (
+          {(d.referenceModes ?? d.modes).map((m) => (
             <Pressable
               key={m.id}
               onPress={() => setMode(m.id)}
@@ -183,7 +183,13 @@ export default function MocksScreen() {
               </T>
             </Pressable>
           ))}
-          <Button title="Начать" onPress={start} loading={starting} />
+          {d.variants.filter((v) => v.variant === picked && v.tries > 0).map((v) => (
+            <T key={v.variant} color={C.inkSoft}>
+              Попыток: {v.tries} · последний: {v.last ?? "—"}{v.lastPart1 ? " (часть 1)" : ""} · лучший: {v.best ?? "—"}
+              {v.bestPart1 != null ? ` · лучший за часть 1: ${v.bestPart1}` : ""}
+            </T>
+          ))}
+          <Button title={d.variants.some((v) => v.variant === picked && v.tries) ? "Решить заново" : "Начать"} onPress={start} loading={starting} />
           </ScrollView>
         </View>
       </Modal>

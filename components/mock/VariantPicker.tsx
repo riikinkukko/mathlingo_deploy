@@ -15,6 +15,9 @@ export interface VariantCard {
   best: number | null;
   /** сколько раз решал */
   tries: number;
+  last: number | null;
+  lastPart1: boolean;
+  bestPart1: number | null;
 }
 
 const MODE_ORDER: MockMode[] = ["full", "part1", "free"];
@@ -80,6 +83,12 @@ export default function VariantPicker({ variants, upgradeHref }: { variants: Var
             <input type="hidden" name="variant" value={open} />
             <input type="hidden" name="mode" value={mode} />
             <h2 className="font-display text-xl font-black">Вариант {open}{open === REFERENCE_VARIANT ? " · EQV1-01" : " · тренировочный"}</h2>
+            {variants.filter((v) => v.variant === open && v.tries > 0).map((v) => (
+              <p key={v.variant} className="text-sm text-ink-soft">
+                Попыток: {v.tries} · последний: {v.last ?? "—"}{v.lastPart1 ? " (часть 1)" : ""} · лучший: {v.best ?? "—"}
+                {v.bestPart1 != null ? ` · лучший за часть 1: ${v.bestPart1}` : ""}
+              </p>
+            ))}
             <p className="mt-1 text-sm text-ink-soft">
               Ответы не проверяются до сдачи — как на экзамене. Всё сохраняется само: можно закрыть вкладку и
               продолжить позже, даже с другого устройства.
@@ -87,7 +96,7 @@ export default function VariantPicker({ variants, upgradeHref }: { variants: Var
             <fieldset className="mt-4 space-y-2">
               <legend className="sr-only">Режим</legend>
               {MODE_ORDER.map((m) => {
-                const info = mockModeInfo(m, open === REFERENCE_VARIANT);
+                const info = mockModeInfo(m, true);
                 const checked = mode === m;
                 return (
                   <label
@@ -118,7 +127,7 @@ export default function VariantPicker({ variants, upgradeHref }: { variants: Var
                 Отмена
               </button>
               <button type="submit" disabled={pending} className="btn-primary flex-1 disabled:opacity-60">
-                {pending ? "Готовим вариант…" : "Начать"}
+                {pending ? "Готовим вариант…" : variants.some((v) => v.variant === open && v.tries) ? "Решить заново" : "Начать"}
               </button>
             </div>
           </form>

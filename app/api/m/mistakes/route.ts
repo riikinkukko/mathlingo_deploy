@@ -1,5 +1,6 @@
 import { getMistakesForStudent } from "@/lib/queries";
-import { json, mobileProblem, requireStudent } from "@/lib/mobile/api";
+import { changeMistakeVisibility, parseMistakeChange } from "@/lib/mistake-dismissals";
+import { fail, json, mobileProblem, readJson, requireStudent } from "@/lib/mobile/api";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +8,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const user = await requireStudent(req);
   if (user instanceof Response) return user;
-  const mistakes = await getMistakesForStudent(user.id);
+  const supportsReview = new URL(req.url).searchParams.get("format") === "2027";
+  const mistakes = (await getMistakesForStudent(user.id, true)).filter((m) =>
+    supportsReview || (m.problem.skillId && m.problem.answerType !== "DETAILED"),
+  );
   return json({
     items: mistakes.map((m) => ({
       problem: mobileProblem(m.problem),
@@ -17,6 +21,15 @@ export async function GET(req: Request) {
       wrongAttempts: m.wrongAttempts,
       lastWrongAnswer: m.lastWrongAnswer,
       resolved: m.resolved,
+      revision: m.revision,
     })),
   });
+}
+
+export async function POST(req: Request) {
+  const user = await requireStudent(req);
+  if (user instanceof Response) return user;
+  const change = parseMistakeChange(await readJson(req, 2_000));
+  if (!change) return fail("Некорректное действие");
+  return await changeMistakeVisibility(user.id, change) ? json({ ok: true }) : fail("Список ошибок изменился", 409);
 }

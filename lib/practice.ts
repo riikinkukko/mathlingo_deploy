@@ -15,6 +15,7 @@ import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { db } from "./db/client";
 import * as schema from "./db/schema";
 import {
+  canStudentAccessProblem,
   getMistakesForStudent,
   isEffectivelyPro,
   isSkillAccessibleOnFree,
@@ -67,19 +68,19 @@ async function skillTitles(problems: Problem[]): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.id, r.title]));
 }
 
-const autoChecked = (p: Problem) => !!p.skillId && p.answerType !== "DETAILED";
-
-/** Нерешённые ошибки для тренировки + сколько всего нерешённых (для подписи). */
-export async function getMistakePractice(user: User): Promise<{ items: PracticeItem[]; unresolved: number; locked: number }> {
-  const mistakes = await getMistakesForStudent(user.id);
+/** Источник повторения — сохранённые ошибки ученика, включая пробники без навыка. */
+export async function getMistakePractice(user: User, problemId?: string): Promise<{ items: PracticeItem[]; unresolved: number; locked: number }> {
+  const mistakes = await getMistakesForStudent(user.id, true);
   const open = mistakes.filter((m) => !m.resolved);
-  const candidates = open.map((m) => m.problem).filter(autoChecked);
-  const allowed = await accessibleFilter(user, candidates);
-  const titles = new Map(open.map((m) => [m.problem.id, m.skillTitle]));
-  const items = allowed
-    .slice(0, MISTAKE_PRACTICE_SIZE)
-    .map((problem) => ({ problem, skillTitle: titles.get(problem.id) ?? "—" }));
-  return { items, unresolved: open.length, locked: candidates.length - allowed.length };
+  const candidates = problemId ? open.filter((m) => m.problem.id === problemId)
+    : open.filter((m) => m.problem.answerType !== "DETAILED");
+  const checks = await Promise.all(candidates.map((m) => canStudentAccessProblem(user, m.problem, "review")));
+  return {
+    items: candidates.filter((_, i) => checks[i]).slice(0, MISTAKE_PRACTICE_SIZE)
+      .map((m) => ({ problem: m.problem, skillTitle: m.skillTitle })),
+    unresolved: open.length,
+    locked: checks.filter((allowed) => !allowed).length,
+  };
 }
 
 /** Подборка по номеру ЕГЭ: сначала не решённые верно, потом остальные. */

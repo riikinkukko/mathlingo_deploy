@@ -6,29 +6,29 @@
  *   флажков и времени → сдача (проверка первой части, вторая часть уходит
  *   репетитору или в самопроверку) → пересчёт баллов по мере проверки.
  */
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, isNotNull, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import * as schema from "./db/schema";
 import type { Problem, User } from "./types";
-import { genId, getProblem, isEffectivelyPro, isStandaloneStudent, pushNotification } from "./queries";
+import { genId, getProblem, isEffectivelyPro, isStandaloneStudent, mapProblem, pushNotification } from "./queries";
 import { answersMatch } from "./actions-core";
 import { cleanImageDataUrl } from "./image-data";
 import {
   FREE_VARIANTS,
   MOCK_VARIANT_COUNT,
   MockMode,
-  buildPools,
-  buildVariant,
   normalizeBlankAnswer,
   primaryToTest,
 } from "./mock-exam";
 import {
   isShortMockItem, mockExamMax, mockItemCriteria, mockItemMax, mockModeInfo, referenceAnswersMatch,
 } from "./mock-attempt-format";
-import { referenceItems } from "./mock-reference";
-import { REFERENCE_VARIANT } from "./mock-reference-id";
+import { newMockItems } from "./mock-variants";
+import { isReferenceAttempt } from "./mock-attempt-format";
+import { isReferenceProblem } from "./mock-reference-id";
 
 export type MockAttemptRow = typeof schema.mockAttempts.$inferSelect;
+type MockTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** После конца отсчёта ещё минуту принимаем последнее автосохранение. */
 const SAVE_GRACE_MS = 60_000;
@@ -51,22 +51,8 @@ export function canOpenVariant(user: User, variant: number): boolean {
   return mockAccess(user).all || FREE_VARIANTS.includes(variant);
 }
 
-let poolCache: { at: number; pools: Map<number, string[]> } | null = null;
-
-async function getPools(): Promise<Map<number, string[]>> {
-  if (poolCache && Date.now() - poolCache.at < 5 * 60_000) return poolCache.pools;
-  const rows = await db
-    .select({
-      id: schema.problems.id,
-      egeTaskNumber: schema.problems.egeTaskNumber,
-      answerType: schema.problems.answerType,
-      correctAnswer: schema.problems.correctAnswer,
-      skillId: schema.problems.skillId,
-    })
-    .from(schema.problems);
-  const pools = buildPools(rows);
-  poolCache = { at: Date.now(), pools };
-  return pools;
+async function getMockBank(): Promise<Problem[]> {
+  return (await db.select().from(schema.problems).where(isNotNull(schema.problems.skillId))).map(mapProblem);
 }
 
 // ---------------- Чтение ----------------
@@ -116,8 +102,8 @@ export async function autoFinishIfExpired(user: User, m: MockAttemptRow): Promis
   return (await getMockAttempt(m.id, user.id)) ?? m;
 }
 
-export async function getMockImages(mockId: string): Promise<Record<string, string>> {
-  const rows = await db
+export async function getMockImages(mockId: string, executor: typeof db | MockTransaction = db): Promise<Record<string, string>> {
+  const rows = await executor
     .select({ problemId: schema.mockImages.problemId, data: schema.mockImages.data })
     .from(schema.mockImages)
     .where(eq(schema.mockImages.mockAttemptId, mockId));
@@ -142,13 +128,12 @@ export async function startMock(
   if (active) {
     const fresh = await autoFinishIfExpired(user, active);
     // Одновременно идёт только один пробник — сначала закончить начатый.
-    if (!fresh.finishedAt) return { activeId: fresh.id };
+    if (!fresh.finishedAt && (allowReference || !isReferenceAttempt(fresh.items))) return { activeId: fresh.id };
   }
-  const reference = allowReference && variant === REFERENCE_VARIANT;
-  const modeInfo = mockModeInfo(mode, reference);
-  const pilot = reference ? referenceItems(modeInfo.part2) : [];
-  const items = reference ? pilot : buildVariant(await getPools(), variant, modeInfo.part2);
-  if (items.length === 0) return { error: "В банке пока нет задач для пробника" };
+  if (!allowReference) return { error: "Обнови приложение или открой пробники на сайте" };
+  const modeInfo = mockModeInfo(mode, true);
+  const items = newMockItems(await getMockBank(), variant, modeInfo.part2);
+  const pilot = items.filter((it) => isReferenceProblem(it.problemId));
   const id = genId("mk");
   const now = new Date();
   return db.transaction(async (tx) => {
@@ -176,7 +161,8 @@ export async function startMock(
 export async function abandonMock(user: User, id: string): Promise<boolean> {
   const m = await getMockAttempt(id, user.id);
   if (!m || m.finishedAt) return false;
-  await db.delete(schema.mockAttempts).where(eq(schema.mockAttempts.id, id));
+  await db.delete(schema.mockAttempts).where(and(eq(schema.mockAttempts.id, id),
+    eq(schema.mockAttempts.studentId, user.id), isNull(schema.mockAttempts.finishedAt)));
   return true;
 }
 
@@ -188,44 +174,53 @@ export interface MockProgressPatch {
   timeSpent?: Record<string, unknown>;
 }
 
+async function lockMockAttempt(tx: MockTransaction, id: string, studentId: string) {
+  const [attempt] = await tx.select().from(schema.mockAttempts)
+    .where(and(eq(schema.mockAttempts.id, id), eq(schema.mockAttempts.studentId, studentId)))
+    .for("update");
+  return attempt;
+}
+
 export async function saveMockProgress(
   user: User,
   id: string,
   patch: MockProgressPatch
 ): Promise<{ ok: true } | { error: string }> {
-  const m = await getMockAttempt(id, user.id);
-  if (!m) return { error: "Пробник не найден" };
-  if (m.finishedAt) return { error: "Пробник уже сдан" };
-  if (isMockExpired(m, Date.now(), SAVE_GRACE_MS)) return { error: "Время вышло" };
+  return db.transaction(async (tx) => {
+    const m = await lockMockAttempt(tx, id, user.id);
+    if (!m) return { error: "Пробник не найден" };
+    if (m.finishedAt) return { error: "Пробник уже сдан" };
+    if (isMockExpired(m, Date.now(), SAVE_GRACE_MS)) return { error: "Время вышло" };
 
-  const slotById = new Map(m.items.map((it) => [it.problemId, it]));
-  const answers = { ...m.answers };
-  if (patch.answers && typeof patch.answers === "object") {
-    for (const [pid, raw] of Object.entries(patch.answers)) {
-      const item = slotById.get(pid);
-      if (!item || typeof raw !== "string") continue;
-      const v = !isShortMockItem(item) ? raw.slice(0, PART2_TEXT_MAX)
-        : item.reference ? raw.trim().slice(0, PART1_ANSWER_MAX + 1).replace(".", ",")
-        : normalizeBlankAnswer(raw).slice(0, PART1_ANSWER_MAX);
-      if (v.trim()) answers[pid] = v;
-      else delete answers[pid];
+    const slotById = new Map(m.items.map((it) => [it.problemId, it]));
+    const answers = { ...m.answers };
+    if (patch.answers && typeof patch.answers === "object") {
+      for (const [pid, raw] of Object.entries(patch.answers)) {
+        const item = slotById.get(pid);
+        if (!item || typeof raw !== "string") continue;
+        const v = !isShortMockItem(item) ? raw.slice(0, PART2_TEXT_MAX)
+          : item.reference ? raw.trim().slice(0, PART1_ANSWER_MAX + 1).replace(".", ",")
+          : normalizeBlankAnswer(raw).slice(0, PART1_ANSWER_MAX);
+        if (v.trim()) answers[pid] = v;
+        else delete answers[pid];
+      }
     }
-  }
-  let flags = m.flags;
-  if (Array.isArray(patch.flags)) {
-    flags = [...new Set(patch.flags.filter((f): f is string => typeof f === "string" && slotById.has(f)))];
-  }
-  const timeSpent = { ...m.timeSpent };
-  if (patch.timeSpent && typeof patch.timeSpent === "object") {
-    for (const [pid, raw] of Object.entries(patch.timeSpent)) {
-      if (!slotById.has(pid) || typeof raw !== "number" || !Number.isFinite(raw)) continue;
-      // Клиент шлёт накопленное время — берём максимум, чтобы запоздавший
-      // запрос не откатил счётчик назад.
-      timeSpent[pid] = Math.min(TASK_SECONDS_MAX, Math.max(timeSpent[pid] ?? 0, Math.round(raw)));
+    let flags = m.flags;
+    if (Array.isArray(patch.flags)) {
+      flags = [...new Set(patch.flags.filter((f): f is string => typeof f === "string" && slotById.has(f)))];
     }
-  }
-  await db.update(schema.mockAttempts).set({ answers, flags, timeSpent }).where(eq(schema.mockAttempts.id, id));
-  return { ok: true };
+    const timeSpent = { ...m.timeSpent };
+    if (patch.timeSpent && typeof patch.timeSpent === "object") {
+      for (const [pid, raw] of Object.entries(patch.timeSpent)) {
+        if (!slotById.has(pid) || typeof raw !== "number" || !Number.isFinite(raw)) continue;
+        // Клиент шлёт накопленное время — берём максимум, чтобы запоздавший
+        // запрос не откатил счётчик назад.
+        timeSpent[pid] = Math.min(TASK_SECONDS_MAX, Math.max(timeSpent[pid] ?? 0, Math.round(raw)));
+      }
+    }
+    await tx.update(schema.mockAttempts).set({ answers, flags, timeSpent }).where(eq(schema.mockAttempts.id, id));
+    return { ok: true };
+  });
 }
 
 export async function saveMockPhoto(
@@ -234,30 +229,32 @@ export async function saveMockPhoto(
   problemId: string,
   image: string | null
 ): Promise<{ ok: true } | { error: string }> {
-  const m = await getMockAttempt(id, user.id);
-  if (!m) return { error: "Пробник не найден" };
-  if (m.finishedAt) return { error: "Пробник уже сдан" };
-  // Фото решений можно доснять и после конца отсчёта — на экзамене решение уже
-  // на бумаге, а сфотографировать его — техническая часть. Даём 30 минут.
-  if (isMockExpired(m, Date.now(), 30 * 60_000)) return { error: "Время на загрузку фото вышло" };
-  const item = m.items.find((it) => it.problemId === problemId);
-  if (!item || isShortMockItem(item)) return { error: "Фото прикладывают только ко второй части" };
-  if (image === null) {
-    await db
-      .delete(schema.mockImages)
-      .where(and(eq(schema.mockImages.mockAttemptId, id), eq(schema.mockImages.problemId, problemId)));
+  return db.transaction(async (tx) => {
+    const m = await lockMockAttempt(tx, id, user.id);
+    if (!m) return { error: "Пробник не найден" };
+    if (m.finishedAt) return { error: "Пробник уже сдан" };
+    // Фото решений можно доснять и после конца отсчёта — на экзамене решение уже
+    // на бумаге, а сфотографировать его — техническая часть. Даём 30 минут.
+    if (isMockExpired(m, Date.now(), 30 * 60_000)) return { error: "Время на загрузку фото вышло" };
+    const item = m.items.find((it) => it.problemId === problemId);
+    if (!item || isShortMockItem(item)) return { error: "Фото прикладывают только ко второй части" };
+    if (image === null) {
+      await tx
+        .delete(schema.mockImages)
+        .where(and(eq(schema.mockImages.mockAttemptId, id), eq(schema.mockImages.problemId, problemId)));
+      return { ok: true };
+    }
+    const img = cleanImageDataUrl(image);
+    if (!img) return { error: "Фото не подошло — попробуй другое" };
+    await tx
+      .insert(schema.mockImages)
+      .values({ mockAttemptId: id, problemId, data: img })
+      .onConflictDoUpdate({
+        target: [schema.mockImages.mockAttemptId, schema.mockImages.problemId],
+        set: { data: img, createdAt: new Date() },
+      });
     return { ok: true };
-  }
-  const img = cleanImageDataUrl(image);
-  if (!img) return { error: "Фото не подошло — попробуй другое" };
-  await db
-    .insert(schema.mockImages)
-    .values({ mockAttemptId: id, problemId, data: img })
-    .onConflictDoUpdate({
-      target: [schema.mockImages.mockAttemptId, schema.mockImages.problemId],
-      set: { data: img, createdAt: new Date() },
-    });
-  return { ok: true };
+  });
 }
 
 // ---------------- Сдача ----------------
@@ -268,7 +265,6 @@ export async function finishMock(user: User, id: string): Promise<{ ok: true } |
   if (m.finishedAt) return { ok: true };
 
   const problems = await getMockProblems(m);
-  const images = await getMockImages(id);
   const teacherId = user.teacherId ?? null;
 
   const part1Correct: Record<string, boolean> = {};
@@ -281,13 +277,14 @@ export async function finishMock(user: User, id: string): Promise<{ ok: true } |
       .update(schema.mockAttempts)
       .set({ finishedAt: new Date() })
       .where(and(eq(schema.mockAttempts.id, id), isNull(schema.mockAttempts.finishedAt)))
-      .returning({ id: schema.mockAttempts.id });
+      .returning({ answers: schema.mockAttempts.answers });
     if (claimed.length === 0) return;
+    const images = await getMockImages(id, tx);
 
     for (const it of m.items) {
       const problem = problems.get(it.problemId);
       if (!problem) continue;
-      const answer = (m.answers[it.problemId] ?? "").trim();
+      const answer = (claimed[0].answers[it.problemId] ?? "").trim();
       if (isShortMockItem(it)) {
         const ok = it.reference
           ? answer.length <= PART1_ANSWER_MAX && referenceAnswersMatch(answer, problem.correctAnswer)

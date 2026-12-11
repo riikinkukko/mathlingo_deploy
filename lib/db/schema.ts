@@ -460,6 +460,14 @@ export const attempts = pgTable("attempts", {
   byStudentProblem: index("attempts_student_problem_idx").on(t.studentId, t.problemId),
 }));
 
+export const mistakeDismissals = pgTable("mistake_dismissals", {
+  studentId: text("student_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  problemId: text("problem_id").notNull().references(() => problems.id, { onDelete: "cascade" }),
+  revision: text("revision").notNull(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.studentId, t.problemId] }),
+}));
+
 // ---------------- Приглашения ученику от репетитора ----------------
 // Ученик зарегистрировался сам, а потом пришёл к репетитору: репетитор не может
 // привязать чужой аккаунт молча — он отправляет приглашение, ученик принимает

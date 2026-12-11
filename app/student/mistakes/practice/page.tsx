@@ -5,9 +5,9 @@ import { getMistakePractice } from "@/lib/practice";
 import ReviewFlow from "@/components/ReviewFlow";
 
 /** «Работа над ошибками»: нерешённые ошибки подряд (lib/practice.ts). */
-export default async function MistakePracticePage() {
+export default async function MistakePracticePage({ searchParams }: { searchParams: Promise<{ problem?: string }> }) {
   const user = (await getSessionUser())!;
-  const { items } = await getMistakePractice(user);
+  const { items } = await getMistakePractice(user, (await searchParams).problem);
   if (items.length === 0) redirect("/student/mistakes");
   return (
     <div className="min-h-screen bg-paper px-4 pb-16 pt-[max(1rem,var(--app-sat))]">
