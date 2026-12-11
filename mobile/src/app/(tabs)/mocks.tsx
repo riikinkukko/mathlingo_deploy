@@ -15,7 +15,7 @@ import { C, R } from "@/theme";
 
 export default function MocksScreen() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["mocks"], queryFn: () => api<MockListPayload>("/api/m/mocks") });
+  const q = useQuery({ queryKey: ["mocks"], queryFn: () => api<MockListPayload>("/api/m/mocks?format=2027") });
   const [picked, setPicked] = useState<number | null>(null);
   const [mode, setMode] = useState<"full" | "part1" | "free">("full");
   const insets = useSafeAreaInsets();
@@ -30,7 +30,7 @@ export default function MocksScreen() {
     if (picked == null) return;
     setStarting(true);
     try {
-      const r = await api<{ id: string; resumed: boolean }>("/api/m/mocks", { body: { variant: picked, mode } });
+      const r = await api<{ id: string; resumed: boolean }>("/api/m/mocks?format=2027", { body: { variant: picked, mode } });
       setPicked(null);
       qc.invalidateQueries({ queryKey: ["mocks"] });
       router.push(`/mock/${r.id}`);
@@ -45,7 +45,9 @@ export default function MocksScreen() {
     <Screen onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <H1>Пробники ЕГЭ</H1>
       <T color={C.inkSoft}>
-        20 заданий в формате ЕГЭ-2027: бланк ответов, таймер на 3 ч 55 мин и баллы по 100-балльной шкале. Всё сохраняется само.
+        {d.referenceVariant
+          ? `Вариант ${d.referenceVariant} содержит 19 заданий по утверждённому формату ЕГЭ-2027. Остальные варианты — тренировочные.`
+          : "Тренировочные варианты с бланком ответов, таймером и разбором после сдачи."}
       </T>
       {d.active ? (
         <Card onPress={() => router.push(`/mock/${d.active!.id}`)} style={{ backgroundColor: C.pineDark, borderColor: C.pineDark, gap: 4 }}>
@@ -127,7 +129,7 @@ export default function MocksScreen() {
       </View>
       {d.scaleIsEstimate ? (
         <T size={12} color={C.inkSoft}>
-          Тестовый балл ориентировочный: официальную шкалу ЕГЭ-2027 опубликуют ближе к экзамену.
+          Тестовый балл ориентировочный, по шкале 2026 года.
         </T>
       ) : null}
 
@@ -169,7 +171,7 @@ export default function MocksScreen() {
           <T size={13} color={C.inkSoft}>
             Ответы не проверяются до сдачи — как на экзамене. Можно закрыть приложение и продолжить позже.
           </T>
-          {d.modes.map((m) => (
+          {(picked === d.referenceVariant ? d.referenceModes ?? d.modes : d.modes).map((m) => (
             <Pressable
               key={m.id}
               onPress={() => setMode(m.id)}

@@ -162,9 +162,9 @@ export const SCALE_IS_ESTIMATE = true;
 /** Минимальный тестовый балл профильной математики (для аттестата). */
 export const PASS_TEST_SCORE = 27;
 
-export function primaryToTest(primary: number): number {
+export function primaryToTest(primary: number, examMax = MAX_PRIMARY): number {
   if (primary <= 0) return 0;
-  const p = Math.min(32, Math.round((Math.min(primary, MAX_PRIMARY) * 32) / MAX_PRIMARY));
+  const p = Math.min(32, Math.round((Math.min(primary, examMax) * 32) / examMax));
   return SCALE_2026[Math.max(1, p)];
 }
 

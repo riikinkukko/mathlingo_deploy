@@ -315,7 +315,7 @@ export async function teacherReviews(user: User) {
             diagramSvg: diagramSvg(it.problem.diagram ?? undefined),
             photoPath: it.problem.photoId ? `/api/task-photo/${it.problem.photoId}` : null,
           },
-          maxPoints: it.problem.egeTaskNumber ? maxPointsForTask(it.problem.egeTaskNumber) : null,
+          maxPoints: it.problem.egeTaskNumber ? maxPointsForTask(it.problem.egeTaskNumber, it.problem.id) : null,
           skillTitle: it.skillTitle,
           answer: it.answer,
           submittedAt: it.submittedAt,

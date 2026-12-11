@@ -22,6 +22,7 @@ export interface ReviewItem {
   submittedAt: string;
   hasImage: boolean;
   fromMock: boolean;
+  mockCriteria?: PendingReview["mockCriteria"];
   /** Пометка над работой (например, «ждёт 2 дн» в платных проверках). */
   note?: { text: string; late?: boolean };
   /** Ссылка на карточку ученика — только для своих учеников. */
@@ -46,6 +47,7 @@ export function toReviewItem(r: PendingReview, extra: Partial<Pick<ReviewItem, "
     submittedAt: r.submittedAt,
     hasImage: r.hasImage,
     fromMock: !!r.fromMock,
+    mockCriteria: r.mockCriteria,
     ...extra,
   };
 }

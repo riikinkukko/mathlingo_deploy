@@ -4,7 +4,6 @@ import VariantPicker, { type VariantCard } from "@/components/mock/VariantPicker
 import LineChart, { type LinePoint } from "@/components/charts/LineChart";
 import { autoFinishIfExpired, canOpenVariant, getActiveMock, listMockAttempts, mockAccess } from "@/lib/mock-queries";
 import {
-  MAX_PRIMARY,
   MOCK_MODES,
   MOCK_VARIANT_COUNT,
   SCALE_IS_ESTIMATE,
@@ -12,6 +11,8 @@ import {
   isMockMode,
 } from "@/lib/mock-exam";
 import { isStandaloneStudent } from "@/lib/queries";
+import { isReferenceAttempt, mockAttemptMax } from "@/lib/mock-attempt-format";
+import { REFERENCE_VARIANT } from "@/lib/mock-reference-id";
 
 function dateLabel(d: Date | string) {
   return new Date(d).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow", day: "numeric", month: "short" });
@@ -29,7 +30,7 @@ export default async function MockListPage() {
 
   const variants: VariantCard[] = Array.from({ length: MOCK_VARIANT_COUNT }, (_, i) => {
     const v = i + 1;
-    const mine = attempts.filter((a) => a.variant === v);
+    const mine = attempts.filter((a) => a.variant === v && isReferenceAttempt(a.items) === (v === REFERENCE_VARIANT));
     const best = mine
       .filter((a) => a.finishedAt && a.mode !== "part1" && a.testScore != null)
       .reduce<number | null>((m, a) => (m == null || a.testScore! > m ? a.testScore! : m), null);
@@ -42,7 +43,7 @@ export default async function MockListPage() {
     y: a.testScore ?? 0,
     axisLabel: dateLabel(a.finishedAt!),
     tooltipLabel: `вариант ${a.variant}, ${dateLabel(a.finishedAt!)}`,
-    detail: a.part2Pending > 0 ? "вторая часть ещё на проверке" : `${a.primaryScore ?? 0} из ${MAX_PRIMARY} первичных`,
+    detail: a.part2Pending > 0 ? "вторая часть ещё на проверке" : `${a.primaryScore ?? 0} из ${mockAttemptMax(a.items)} первичных`,
   }));
   const minScore = Math.min(...chronological.map((a) => a.testScore ?? 0), user.targetScore ?? 100);
   const yMin = Math.max(0, Math.floor((minScore - 10) / 10) * 10);
@@ -55,8 +56,8 @@ export default async function MockListPage() {
           <header>
             <h1 className="font-display text-2xl font-black text-ink">Пробники ЕГЭ</h1>
             <p className="mt-1.5 text-sm text-ink-soft">
-              20 заданий в формате ЕГЭ-2027: бланк ответов, таймер на 3 часа 55 минут и перевод в 100-балльную шкалу.
-              После сдачи — разбор каждого задания и время, которое ты на него потратил.
+              Вариант 1 содержит 19 заданий по утверждённому формату ЕГЭ-2027. Варианты 2–20 доступны для тренировки.
+              После сдачи — разбор и время на каждое задание.
             </p>
           </header>
 
@@ -115,9 +116,9 @@ export default async function MockListPage() {
             <VariantPicker variants={variants} upgradeHref="/student/upgrade" />
             <p className="mt-3 text-[12px] text-ink-soft">
               {SCALE_IS_ESTIMATE
-                ? "Тестовый балл ориентировочный: официальную шкалу ЕГЭ-2027 опубликуют ближе к экзамену."
+                ? "Тестовый балл ориентировочный, по шкале 2026 года."
                 : ""}
-              {!standalone ? " Вторую часть проверит твой репетитор — по критериям ФИПИ." : ""}
+              {!standalone ? " Вторую часть проверит твой репетитор по критериям заданий." : ""}
             </p>
           </section>
 

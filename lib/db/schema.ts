@@ -13,6 +13,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
+import type { MockAttemptItem } from "../mock-attempt-format";
 
 // ---------------- Enum'ы (настоящая проверка на уровне БД — в JSON её не было) ----------------
 
@@ -814,7 +815,7 @@ export const mockAttempts = pgTable("mock_attempts", {
   mode: text("mode").notNull(), // full | part1 | free
   // Задачи варианта по порядку: [{ n: номер ЕГЭ, problemId }]. Фиксируются при
   // старте, чтобы правки банка задач не меняли уже начатый вариант.
-  items: jsonb("items").$type<{ n: number; problemId: string }[]>().notNull(),
+  items: jsonb("items").$type<MockAttemptItem[]>().notNull(),
   answers: jsonb("answers").$type<Record<string, string>>().notNull().default({}),
   flags: jsonb("flags").$type<string[]>().notNull().default([]),
   timeSpent: jsonb("time_spent").$type<Record<string, number>>().notNull().default({}),

@@ -4,6 +4,8 @@
  * эталонным и выбирает балл по этой таблице. Критерии №17 взяты из проекта
  * демоверсии 2027 года и могут уточниться в утверждённой версии.
  */
+import { isReferenceProblem } from "./mock-reference-id";
+
 export interface Criterion {
   points: number;
   text: string;
@@ -80,7 +82,8 @@ export const EGE_CRITERIA: Readonly<Record<number, Criterion[]>> = {
   ],
 };
 
-export function criteriaFor(egeNumber: number | null | undefined): Criterion[] | null {
+export function criteriaFor(egeNumber: number | null | undefined, problemId?: string): Criterion[] | null {
+  if (isReferenceProblem(problemId)) return null;
   if (egeNumber == null) return null;
   return EGE_CRITERIA[egeNumber] ?? null;
 }

@@ -5,10 +5,12 @@ import type { PublicProblem } from "@/lib/types";
 import DiagramRenderer from "../diagrams/DiagramRenderer";
 import PhotoSlot from "./PhotoSlot";
 import { finishMockAction, saveMockProgressAction } from "@/app/actions-mock";
-import { blankAnswerProblem, formatDuration, isPart1, maxPointsForSlot } from "@/lib/mock-exam";
+import { blankAnswerProblem, formatDuration } from "@/lib/mock-exam";
 
 export interface RunnerItem {
   n: number;
+  short: boolean;
+  maxPoints: number;
   problem: PublicProblem;
 }
 
@@ -27,6 +29,7 @@ export default function MockRunner({
   variant,
   modeTitle,
   deadlineAt,
+  initialRemaining,
   items,
   initialAnswers,
   initialFlags,
@@ -39,6 +42,7 @@ export default function MockRunner({
   variant: number;
   modeTitle: string;
   deadlineAt: string | null;
+  initialRemaining: number | null;
   items: RunnerItem[];
   initialAnswers: Record<string, string>;
   initialFlags: string[];
@@ -61,9 +65,7 @@ export default function MockRunner({
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
   const [timerHidden, setTimerHidden] = useState(false);
-  const [remaining, setRemaining] = useState<number | null>(() =>
-    deadlineAt ? Math.round((new Date(deadlineAt).getTime() - Date.now()) / 1000) : null
-  );
+  const [remaining, setRemaining] = useState(initialRemaining);
   const [warning, setWarning] = useState<string | null>(null);
   const [showTextFor, setShowTextFor] = useState<Record<string, boolean>>({});
   const [resumedNote, setResumedNote] = useState(resumed);
@@ -75,7 +77,7 @@ export default function MockRunner({
   const [elapsedTotal, setElapsedTotal] = useState(() => Object.values(initialTimeSpent).reduce((s, x) => s + x, 0));
 
   const expired = remaining !== null && remaining <= 0;
-  const hasPart2 = items.some((it) => !isPart1(it.n));
+  const hasPart2 = items.some((it) => !it.short);
   const current = items[index];
   const pid = current.problem.id;
 
@@ -249,15 +251,15 @@ export default function MockRunner({
   }
 
   // ---------- Сводка для бланка ----------
-  const part1Items = useMemo(() => items.filter((it) => isPart1(it.n)), [items]);
-  const part2Items = useMemo(() => items.filter((it) => !isPart1(it.n)), [items]);
+  const part1Items = useMemo(() => items.filter((it) => it.short), [items]);
+  const part2Items = useMemo(() => items.filter((it) => !it.short), [items]);
   const answeredPart1 = part1Items.filter((it) => answers[it.problem.id]).length;
   const donePart2 = part2Items.filter((it) => images[it.problem.id] || answers[it.problem.id]).length;
   const unanswered = part1Items.filter((it) => !answers[it.problem.id]);
   const flagged = items.filter((it) => flags.includes(it.problem.id));
 
   const value = answers[pid] ?? "";
-  const formatIssue = isPart1(current.n) ? blankAnswerProblem(value) : null;
+  const formatIssue = current.short ? blankAnswerProblem(value) : null;
   const isFlagged = flags.includes(pid);
 
   const sheet = (
@@ -342,9 +344,9 @@ export default function MockRunner({
                   </span>
                 </p>
                 <p className="mt-1.5 text-[12px] font-bold text-ink-soft">
-                  {isPart1(current.n)
+                  {current.short
                     ? "Часть 1 · краткий ответ · 1 балл"
-                    : `Часть 2 · развёрнутое решение · до ${maxPointsForSlot(current.n)} ${pointsWord(maxPointsForSlot(current.n))}`}
+                    : `Часть 2 · развёрнутое решение · до ${current.maxPoints} ${pointsWord(current.maxPoints)}`}
                 </p>
               </div>
               <button
@@ -372,7 +374,7 @@ export default function MockRunner({
               {current.problem.text}
             </p>
 
-            {isPart1(current.n) ? (
+            {current.short ? (
               <div>
                 <label htmlFor={`ans-${pid}`} className="mb-1.5 block text-[12px] font-black text-ink-soft">
                   Ответ в бланк
@@ -433,7 +435,7 @@ export default function MockRunner({
               <div className="space-y-3">
                 <p className="rounded-2xl bg-paper p-3 text-[13px] leading-relaxed text-ink-soft">
                   Реши на бумаге, как на экзамене. Фото можно приложить сейчас или в самом конце — перед сдачей
-                  мы напомним. {hasTeacher ? "Решение проверит твой репетитор по критериям ФИПИ." : "После сдачи сравнишь решение с эталоном и оценишь его по критериям ФИПИ."}
+                  мы напомним. {hasTeacher ? "Решение проверит твой репетитор по критериям задания." : "После сдачи сравнишь решение с эталоном и оценишь его по критериям задания."}
                 </p>
                 <PhotoSlot
                   mockId={mockId}
@@ -651,7 +653,7 @@ function ChipRow({ items, all, onPick }: { items: RunnerItem[]; all: RunnerItem[
   );
 }
 
-/** Бланк ответов: клетки 1–13 с записанными ответами, 14–20 — отметка о фото. */
+/** Бланк ответов и отметки о загруженных решениях. */
 function AnswerSheet({
   items,
   index,
@@ -667,8 +669,8 @@ function AnswerSheet({
   flags: string[];
   onPick: (i: number) => void;
 }) {
-  const part1 = items.map((it, i) => ({ it, i })).filter(({ it }) => isPart1(it.n));
-  const part2 = items.map((it, i) => ({ it, i })).filter(({ it }) => !isPart1(it.n));
+  const part1 = items.map((it, i) => ({ it, i })).filter(({ it }) => it.short);
+  const part2 = items.map((it, i) => ({ it, i })).filter(({ it }) => !it.short);
   const cell = (it: RunnerItem, i: number, content: React.ReactNode, filled: boolean) => {
     const flagged = flags.includes(it.problem.id);
     return (

@@ -9,22 +9,24 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import * as schema from "./db/schema";
-import type { User } from "./types";
+import type { Problem, User } from "./types";
 import { genId, getProblem, isEffectivelyPro, isStandaloneStudent, pushNotification } from "./queries";
 import { answersMatch } from "./actions-core";
 import { cleanImageDataUrl } from "./image-data";
 import {
   FREE_VARIANTS,
-  MOCK_MODES,
   MOCK_VARIANT_COUNT,
   MockMode,
   buildPools,
   buildVariant,
-  isPart1,
-  maxPointsForSlot,
   normalizeBlankAnswer,
   primaryToTest,
 } from "./mock-exam";
+import {
+  isShortMockItem, mockExamMax, mockItemCriteria, mockItemMax, mockModeInfo, referenceAnswersMatch,
+} from "./mock-attempt-format";
+import { referenceItems } from "./mock-reference";
+import { REFERENCE_VARIANT } from "./mock-reference-id";
 
 export type MockAttemptRow = typeof schema.mockAttempts.$inferSelect;
 
@@ -122,12 +124,18 @@ export async function getMockImages(mockId: string): Promise<Record<string, stri
   return Object.fromEntries(rows.map((r) => [r.problemId, r.data]));
 }
 
+export async function getMockProblems(m: MockAttemptRow): Promise<Map<string, Problem>> {
+  const problems = await Promise.all(m.items.map((it) => it.reference?.problem ?? getProblem(it.problemId)));
+  return new Map(problems.filter((p): p is Problem => !!p).map((p) => [p.id, p]));
+}
+
 // ---------------- Старт ----------------
 
 export async function startMock(
   user: User,
   variant: number,
-  mode: MockMode
+  mode: MockMode,
+  allowReference = true,
 ): Promise<{ id: string } | { error: string } | { activeId: string }> {
   if (!canOpenVariant(user, variant)) return { error: "Этот вариант доступен на Pro" };
   const active = await getActiveMock(user.id);
@@ -136,21 +144,32 @@ export async function startMock(
     // Одновременно идёт только один пробник — сначала закончить начатый.
     if (!fresh.finishedAt) return { activeId: fresh.id };
   }
-  const modeInfo = MOCK_MODES[mode];
-  const items = buildVariant(await getPools(), variant, modeInfo.part2);
+  const reference = allowReference && variant === REFERENCE_VARIANT;
+  const modeInfo = mockModeInfo(mode, reference);
+  const pilot = reference ? referenceItems(modeInfo.part2) : [];
+  const items = reference ? pilot : buildVariant(await getPools(), variant, modeInfo.part2);
   if (items.length === 0) return { error: "В банке пока нет задач для пробника" };
   const id = genId("mk");
   const now = new Date();
-  await db.insert(schema.mockAttempts).values({
-    id,
-    studentId: user.id,
-    variant,
-    mode,
-    items,
-    startedAt: now,
-    deadlineAt: modeInfo.minutes ? new Date(now.getTime() + modeInfo.minutes * 60_000) : null,
+  return db.transaction(async (tx) => {
+    // Два одновременных старта одного ученика должны открыть одну попытку.
+    await tx.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, user.id)).for("update");
+    const [existing] = await tx.select({ id: schema.mockAttempts.id }).from(schema.mockAttempts)
+      .where(and(eq(schema.mockAttempts.studentId, user.id), isNull(schema.mockAttempts.finishedAt)))
+      .orderBy(desc(schema.mockAttempts.startedAt)).limit(1);
+    if (existing) return { activeId: existing.id };
+    if (pilot.length) {
+      // Общему журналу ответов и очереди репетитора нужны ссылки на problems.
+      // Набор без навыка исключён из обычного банка. Ключ попытки сохранён в items.
+      await tx.insert(schema.problems).values(pilot.map((it) => it.reference!.problem))
+        .onConflictDoNothing({ target: schema.problems.id });
+    }
+    await tx.insert(schema.mockAttempts).values({
+      id, studentId: user.id, variant, mode, items, startedAt: now,
+      deadlineAt: modeInfo.minutes ? new Date(now.getTime() + modeInfo.minutes * 60_000) : null,
+    });
+    return { id };
   });
-  return { id };
 }
 
 /** Бросить неоконченный пробник (без баллов). */
@@ -179,13 +198,15 @@ export async function saveMockProgress(
   if (m.finishedAt) return { error: "Пробник уже сдан" };
   if (isMockExpired(m, Date.now(), SAVE_GRACE_MS)) return { error: "Время вышло" };
 
-  const slotById = new Map(m.items.map((it) => [it.problemId, it.n]));
+  const slotById = new Map(m.items.map((it) => [it.problemId, it]));
   const answers = { ...m.answers };
   if (patch.answers && typeof patch.answers === "object") {
     for (const [pid, raw] of Object.entries(patch.answers)) {
-      const n = slotById.get(pid);
-      if (n == null || typeof raw !== "string") continue;
-      const v = isPart1(n) ? normalizeBlankAnswer(raw).slice(0, PART1_ANSWER_MAX) : raw.slice(0, PART2_TEXT_MAX);
+      const item = slotById.get(pid);
+      if (!item || typeof raw !== "string") continue;
+      const v = !isShortMockItem(item) ? raw.slice(0, PART2_TEXT_MAX)
+        : item.reference ? raw.trim().slice(0, PART1_ANSWER_MAX + 1).replace(".", ",")
+        : normalizeBlankAnswer(raw).slice(0, PART1_ANSWER_MAX);
       if (v.trim()) answers[pid] = v;
       else delete answers[pid];
     }
@@ -220,7 +241,7 @@ export async function saveMockPhoto(
   // на бумаге, а сфотографировать его — техническая часть. Даём 30 минут.
   if (isMockExpired(m, Date.now(), 30 * 60_000)) return { error: "Время на загрузку фото вышло" };
   const item = m.items.find((it) => it.problemId === problemId);
-  if (!item || isPart1(item.n)) return { error: "Фото прикладывают только ко второй части" };
+  if (!item || isShortMockItem(item)) return { error: "Фото прикладывают только ко второй части" };
   if (image === null) {
     await db
       .delete(schema.mockImages)
@@ -246,9 +267,7 @@ export async function finishMock(user: User, id: string): Promise<{ ok: true } |
   if (!m) return { error: "Пробник не найден" };
   if (m.finishedAt) return { ok: true };
 
-  const problems = new Map(
-    (await Promise.all(m.items.map((it) => getProblem(it.problemId)))).filter((p): p is NonNullable<typeof p> => !!p).map((p) => [p.id, p])
-  );
+  const problems = await getMockProblems(m);
   const images = await getMockImages(id);
   const teacherId = user.teacherId ?? null;
 
@@ -269,8 +288,10 @@ export async function finishMock(user: User, id: string): Promise<{ ok: true } |
       const problem = problems.get(it.problemId);
       if (!problem) continue;
       const answer = (m.answers[it.problemId] ?? "").trim();
-      if (isPart1(it.n)) {
-        const ok = !!answer && answersMatch(answer, problem.correctAnswer);
+      if (isShortMockItem(it)) {
+        const ok = it.reference
+          ? answer.length <= PART1_ANSWER_MAX && referenceAnswersMatch(answer, problem.correctAnswer)
+          : !!answer && answersMatch(answer, problem.correctAnswer);
         part1Correct[it.problemId] = ok;
         // Ответы идут в общую историю: неверные попадут в «Мои ошибки».
         if (answer) {
@@ -311,7 +332,7 @@ export async function finishMock(user: User, id: string): Promise<{ ok: true } |
 
     // Репетитор узнаёт о каждом сданном пробнике — и сразу видит итог первой части.
     if (teacherId) {
-      const part1Total = m.items.filter((it) => isPart1(it.n)).length;
+      const part1Total = m.items.filter(isShortMockItem).length;
       const part1Ok = Object.values(part1Correct).filter(Boolean).length;
       const p2Text =
         sentToTeacher > 0
@@ -343,8 +364,8 @@ export async function setMockSelfScore(
   if (!m || !m.finishedAt) return { error: "Пробник не найден" };
   if (user.teacherId) return { error: "Вторую часть проверяет репетитор" };
   const item = m.items.find((it) => it.problemId === problemId);
-  if (!item || isPart1(item.n)) return { error: "Некорректное задание" };
-  const max = maxPointsForSlot(item.n);
+  if (!item || isShortMockItem(item)) return { error: "Некорректное задание" };
+  const max = mockItemMax(item);
   const selfScores = { ...m.selfScores };
   if (score === null) delete selfScores[problemId];
   else if (Number.isInteger(score) && score >= 0 && score <= max) selfScores[problemId] = score;
@@ -358,6 +379,7 @@ export interface Part2State {
   problemId: string;
   n: number;
   max: number;
+  criteria: ReturnType<typeof mockItemCriteria>;
   /** null — балл ещё неизвестен (ждёт проверки или самопроверки) */
   score: number | null;
   status: "pending" | "reviewed" | "self" | "unscored" | "empty";
@@ -368,7 +390,7 @@ export interface Part2State {
 
 /** Состояние каждого задания второй части по текущим проверкам. */
 export async function part2States(m: MockAttemptRow, studentHasTeacher: boolean): Promise<Part2State[]> {
-  const items = m.items.filter((it) => !isPart1(it.n));
+  const items = m.items.filter((it) => !isShortMockItem(it));
   const attemptIds = Object.values(m.part2Attempts);
   const attempts = attemptIds.length
     ? await db.select().from(schema.attempts).where(inArray(schema.attempts.id, attemptIds))
@@ -383,10 +405,10 @@ export async function part2States(m: MockAttemptRow, studentHasTeacher: boolean)
   const byId = new Map(attempts.map((a) => [a.id, a]));
 
   return items.map((it) => {
-    const max = maxPointsForSlot(it.n);
+    const max = mockItemMax(it);
     const aid = m.part2Attempts[it.problemId];
     const a = aid ? byId.get(aid) : undefined;
-    const base = { problemId: it.problemId, n: it.n, max, attemptId: aid, hasImage: aid ? withImage.has(aid) : false };
+    const base = { problemId: it.problemId, n: it.n, max, criteria: mockItemCriteria(it), attemptId: aid, hasImage: aid ? withImage.has(aid) : false };
     // Ученик без репетитора оценивает себя сам — в том числе задания,
     // которые решил на бумаге, но не сфотографировал.
     if (!studentHasTeacher || a?.reviewStatus === "self_checked") {
@@ -415,7 +437,7 @@ export async function recomputeMock(id: string): Promise<void> {
   const part2 = p2.reduce((s, x) => s + (x.score ?? 0), 0);
   const pending = p2.filter((x) => x.status === "pending").length;
   const primary = part1 + part2;
-  const test = primaryToTest(primary);
+  const test = primaryToTest(primary, mockExamMax(m.items));
   await db
     .update(schema.mockAttempts)
     .set({ primaryScore: primary, testScore: test, part2Pending: pending })

@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
-import { getProblem, getUserById } from "@/lib/queries";
-import type { Problem } from "@/lib/types";
+import { getUserById } from "@/lib/queries";
 import TeacherShell from "@/components/TeacherShell";
 import MockResults from "@/components/mock/MockResults";
-import { getMockAttemptById } from "@/lib/mock-queries";
-import { MOCK_MODES, formatDuration, isMockMode, isPart1 } from "@/lib/mock-exam";
+import { getMockAttemptById, getMockProblems } from "@/lib/mock-queries";
+import { MOCK_MODES, formatDuration, isMockMode } from "@/lib/mock-exam";
+import { isShortMockItem } from "@/lib/mock-attempt-format";
 
 /** Пробник ученика глазами репетитора: разбор сданного или ход решения. */
 export default async function TeacherMockPage(props: { params: Promise<{ id: string; mockId: string }> }) {
@@ -22,7 +22,7 @@ export default async function TeacherMockPage(props: { params: Promise<{ id: str
 
   if (!m.finishedAt) {
     const answered = Object.keys(m.answers).length;
-    const part1 = m.items.filter((it) => isPart1(it.n));
+    const part1 = m.items.filter(isShortMockItem);
     const part1Answered = part1.filter((it) => m.answers[it.problemId]).length;
     const left = m.deadlineAt ? Math.max(0, (new Date(m.deadlineAt).getTime() - Date.now()) / 1000) : null;
     const spent = Object.values(m.timeSpent).reduce((s, x) => s + x, 0);
@@ -61,11 +61,7 @@ export default async function TeacherMockPage(props: { params: Promise<{ id: str
     );
   }
 
-  const problems = new Map<string, Problem>(
-    (await Promise.all(m.items.map((it) => getProblem(it.problemId))))
-      .filter((p): p is Problem => !!p)
-      .map((p) => [p.id, p])
-  );
+  const problems = await getMockProblems(m);
   return (
     <TeacherShell active="students" title="Пробник">
       <div className="px-0 lg:px-4">

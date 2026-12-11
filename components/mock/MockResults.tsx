@@ -5,8 +5,8 @@ import type { Problem } from "@/lib/types";
 import SelfCheck from "./SelfCheck";
 import DiagramRenderer from "../diagrams/DiagramRenderer";
 import { listMockAttempts, part2States, type MockAttemptRow, type Part2State } from "@/lib/mock-queries";
-import { PASS_TEST_SCORE, SCALE_IS_ESTIMATE, humanDuration, isPart1, maxPrimaryFor } from "@/lib/mock-exam";
-import { criteriaFor } from "@/lib/ege-criteria";
+import { PASS_TEST_SCORE, SCALE_IS_ESTIMATE, humanDuration } from "@/lib/mock-exam";
+import { isReferenceAttempt, isShortMockItem, mockAttemptMax } from "@/lib/mock-attempt-format";
 import { pluralRu } from "@/lib/pluralize";
 
 /**
@@ -50,20 +50,21 @@ export default async function MockResults({
       : []
   );
 
-  const part1Items = m.items.filter((it) => isPart1(it.n));
-  const part2Items = m.items.filter((it) => !isPart1(it.n));
+  const part1Items = m.items.filter(isShortMockItem);
+  const part2Items = m.items.filter((it) => !isShortMockItem(it));
   const correct1 = part1Items.filter((it) => m.part1Correct?.[it.problemId]).length;
   const part2Known = p2.reduce((s, x) => s + (x.score ?? 0), 0);
   const part2Max = p2.reduce((s, x) => s + x.max, 0);
   const pending = p2.filter((x) => x.status === "pending").length;
   const unscored = p2.filter((x) => x.status === "unscored").length;
-  const maxPrimary = maxPrimaryFor(m.items.map((it) => it.n));
+  const maxPrimary = mockAttemptMax(m.items);
   const totalTime = Object.values(m.timeSpent).reduce((s, x) => s + x, 0);
   const test = m.testScore ?? 0;
 
   // Сравнение с прошлым полным пробником.
   const history = (await listMockAttempts(studentId)).filter(
     (a) => a.finishedAt && a.id !== m.id && a.mode !== "part1" && new Date(a.finishedAt) < new Date(m.finishedAt!)
+      && isReferenceAttempt(a.items) === isReferenceAttempt(m.items)
   );
   const prev = m.mode !== "part1" ? history[0] : undefined;
   const delta = prev && prev.testScore != null ? test - prev.testScore : null;
@@ -323,8 +324,8 @@ export default async function MockResults({
         )}
         {SCALE_IS_ESTIMATE && (
           <p className="text-center text-[12px] text-ink-soft">
-            Перевод в тестовые баллы — по шкале 2026 года, пересчитанной на 33 первичных балла ЕГЭ-2027. Официальную шкалу
-            опубликуют ближе к экзамену.
+            Тестовый балл рассчитан ориентировочно по шкале 2026 года
+            {isReferenceAttempt(m.items) ? "." : ", пересчитанной на максимум 33 первичных балла."}
           </p>
         )}
       </div>
@@ -351,7 +352,7 @@ function Part2Card({
   hasTeacher: boolean;
   isTeacher: boolean;
 }) {
-  const criteria = criteriaFor(st.n);
+  const criteria = st.criteria;
   const badge =
     st.status === "pending"
       ? { text: "на проверке", cls: "bg-violet-light text-violet-text" }

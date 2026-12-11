@@ -1,6 +1,7 @@
 import { abandonMock, autoFinishIfExpired, getMockAttempt, saveMockProgress } from "@/lib/mock-queries";
 import { fail, json, readJson, requireStudent } from "@/lib/mobile/api";
 import { mockResultPayload, mockRunnerPayload } from "@/lib/mobile/mock-payload";
+import { isReferenceAttempt } from "@/lib/mock-attempt-format";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,9 @@ export async function GET(req: Request, props: Ctx) {
   if (user instanceof Response) return user;
   const raw = await getMockAttempt((await props.params).id, user.id);
   if (!raw) return fail("Пробник не найден", 404);
+  if (isReferenceAttempt(raw.items) && new URL(req.url).searchParams.get("format") !== "2027") {
+    return fail("Открой этот пробник на сайте или обнови приложение.", 409);
+  }
   const m = await autoFinishIfExpired(user, raw);
   return json(m.finishedAt ? await mockResultPayload(m, user) : await mockRunnerPayload(m, user));
 }

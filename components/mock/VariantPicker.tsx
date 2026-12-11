@@ -2,7 +2,9 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { startMockAction, type StartMockState } from "@/app/actions-mock";
-import { MOCK_MODES, type MockMode } from "@/lib/mock-exam";
+import type { MockMode } from "@/lib/mock-exam";
+import { mockModeInfo } from "@/lib/mock-attempt-format";
+import { REFERENCE_VARIANT } from "@/lib/mock-reference-id";
 import { IconLock } from "../icons";
 import { pluralRu } from "@/lib/pluralize";
 
@@ -77,7 +79,7 @@ export default function VariantPicker({ variants, upgradeHref }: { variants: Var
           <form action={action} className="p-5 sm:p-6">
             <input type="hidden" name="variant" value={open} />
             <input type="hidden" name="mode" value={mode} />
-            <h2 className="font-display text-xl font-black">Вариант {open}</h2>
+            <h2 className="font-display text-xl font-black">Вариант {open}{open === REFERENCE_VARIANT ? " · EQV1-01" : " · тренировочный"}</h2>
             <p className="mt-1 text-sm text-ink-soft">
               Ответы не проверяются до сдачи — как на экзамене. Всё сохраняется само: можно закрыть вкладку и
               продолжить позже, даже с другого устройства.
@@ -85,7 +87,7 @@ export default function VariantPicker({ variants, upgradeHref }: { variants: Var
             <fieldset className="mt-4 space-y-2">
               <legend className="sr-only">Режим</legend>
               {MODE_ORDER.map((m) => {
-                const info = MOCK_MODES[m];
+                const info = mockModeInfo(m, open === REFERENCE_VARIANT);
                 const checked = mode === m;
                 return (
                   <label

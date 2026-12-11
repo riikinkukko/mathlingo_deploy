@@ -24,6 +24,8 @@ import {
 import { EXAM_ACCESS_UNTIL } from "./exam-plan";
 import { RENEWAL_MAX_ATTEMPTS } from "./renewal-rules";
 import { maxPointsForTask } from "./ege-points";
+import { isReferenceProblem } from "./mock-reference-id";
+import type { MockAttemptItem } from "./mock-attempt-format";
 import { markReviewOrderPaid, notifyReviewers } from "./paid-review";
 import { LOGIN_WINDOW_MIN, loginBlockReason, loginFailureKeys } from "./login-limits";
 import { rewardReferralOnPayment, recordPromoPayment, REFERRAL_BONUS_DAYS, type ReferralReward } from "./promo";
@@ -1171,6 +1173,7 @@ export interface PendingReview {
   hasImage: boolean;
   /** Решение из пробника ЕГЭ (вторая часть варианта). */
   fromMock?: boolean;
+  mockCriteria?: NonNullable<MockAttemptItem["reference"]>["criteria"];
 }
 
 export async function getPendingReviewsForTeacher(teacherId: string): Promise<PendingReview[]> {
@@ -1186,6 +1189,23 @@ export async function getPendingReviewsForTeacher(teacherId: string): Promise<Pe
   const problems = (await db.select().from(schema.problems)).map(mapProblem);
   const skillRows = await db.select().from(schema.skills);
   const studentById = new Map(students.map((s) => [s.id, s]));
+  const referenceAttempts = attemptRows.filter((a) => a.source === "mock" && isReferenceProblem(a.problemId));
+  const referenceByAttempt = new Map<string, NonNullable<MockAttemptItem["reference"]>>();
+  if (referenceAttempts.length) {
+    const ids = referenceAttempts.map((a) => a.id);
+    const mocks = await db.select({ items: schema.mockAttempts.items, answers: schema.mockAttempts.part2Attempts })
+      .from(schema.mockAttempts)
+      .where(sql`exists (
+        select 1 from jsonb_each_text(${schema.mockAttempts.part2Attempts}) as link
+        where link.value in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
+      )`);
+    for (const mock of mocks) {
+      for (const item of mock.items) {
+        const id = mock.answers[item.problemId];
+        if (id && item.reference) referenceByAttempt.set(id, item.reference);
+      }
+    }
+  }
   const withImage = new Set(
     attemptRows.length
       ? (
@@ -1199,7 +1219,8 @@ export async function getPendingReviewsForTeacher(teacherId: string): Promise<Pe
 
   const result: PendingReview[] = [];
   for (const a of attemptRows) {
-    const problem = problems.find((p) => p.id === a.problemId);
+    const reference = referenceByAttempt.get(a.id);
+    const problem = reference?.problem ?? problems.find((p) => p.id === a.problemId);
     const student = studentById.get(a.studentId);
     if (!problem || !student) continue;
     const skill = skillRows.find((s) => s.id === problem.skillId);
@@ -1212,6 +1233,7 @@ export async function getPendingReviewsForTeacher(teacherId: string): Promise<Pe
       submittedAt: a.createdAt.toISOString(),
       hasImage: withImage.has(a.id),
       fromMock: a.source === "mock",
+      mockCriteria: reference?.criteria,
     });
   }
   return result.sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
@@ -1237,6 +1259,7 @@ export async function getRecentReviewedForStudent(studentId: string, limit = 5):
       reviewScore: schema.attempts.reviewScore,
       createdAt: schema.attempts.createdAt,
       problemText: schema.problems.text,
+      problemId: schema.problems.id,
       egeTaskNumber: schema.problems.egeTaskNumber,
       skillTitle: schema.skills.title,
     })
@@ -1258,7 +1281,7 @@ export async function getRecentReviewedForStudent(studentId: string, limit = 5):
     egeTaskNumber: r.egeTaskNumber ?? null,
     decision: r.reviewStatus as "approved" | "needs_revision",
     score: r.reviewScore ?? null,
-    maxScore: maxPointsForTask(r.egeTaskNumber),
+    maxScore: maxPointsForTask(r.egeTaskNumber, r.problemId),
     submittedAt: r.createdAt.toISOString(),
   }));
 }
@@ -1331,7 +1354,7 @@ export async function computeProblemStates(
         feedback: last.teacherFeedback,
         approved: last.reviewStatus === "approved",
         ...(last.reviewScore !== undefined && (last.reviewStatus === "approved" || last.reviewStatus === "needs_revision")
-          ? { score: last.reviewScore, maxScore: maxPointsForTask(p.egeTaskNumber) }
+          ? { score: last.reviewScore, maxScore: maxPointsForTask(p.egeTaskNumber, p.id) }
           : {}),
       };
       const reviewed = !!review.image || !!review.feedback || review.score !== undefined;

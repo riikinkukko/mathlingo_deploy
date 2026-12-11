@@ -136,6 +136,8 @@ export interface MockListPayload {
   allVariants: boolean;
   freeVariants: number[];
   modes: { id: "full" | "part1" | "free"; title: string; hint: string; minutes: number | null; part2: boolean }[];
+  referenceVariant?: number | null;
+  referenceModes?: MockListPayload["modes"] | null;
   scaleIsEstimate: boolean;
   targetScore: number | null;
   variants: { variant: number; locked: boolean; best: number | null; tries: number }[];
@@ -152,7 +154,7 @@ export interface MockRunnerPayload {
   deadlineAt: string | null;
   startedAt: string;
   hasTeacher: boolean;
-  items: { n: number; maxPoints: number; problem: MobileProblem }[];
+  items: { n: number; short?: boolean; maxPoints: number; problem: MobileProblem }[];
   answers: Record<string, string>;
   flags: string[];
   timeSpent: Record<string, number>;

@@ -19,6 +19,8 @@
  * номера (свои задачи репетитора) или с неизвестным номером — 2 балла.
  * Модуль без зависимостей: импортируется и на клиенте (карточка проверки).
  */
+import { referenceMaxPoints } from "./mock-reference-id";
+
 export const EGE_2027_MAX_POINTS: Readonly<Record<number, number>> = {
   14: 2,
   15: 3,
@@ -32,9 +34,9 @@ export const EGE_2027_MAX_POINTS: Readonly<Record<number, number>> = {
 export const DEFAULT_MAX_POINTS = 2;
 
 /** Максимум баллов за задание с этим номером ЕГЭ-2027. */
-export function maxPointsForTask(egeTaskNumber: number | null | undefined): number {
-  if (egeTaskNumber == null) return DEFAULT_MAX_POINTS;
-  return EGE_2027_MAX_POINTS[egeTaskNumber] ?? DEFAULT_MAX_POINTS;
+export function maxPointsForTask(egeTaskNumber: number | null | undefined, problemId?: string): number {
+  return referenceMaxPoints(problemId)
+    ?? (egeTaskNumber == null ? DEFAULT_MAX_POINTS : EGE_2027_MAX_POINTS[egeTaskNumber] ?? DEFAULT_MAX_POINTS);
 }
 
 /**

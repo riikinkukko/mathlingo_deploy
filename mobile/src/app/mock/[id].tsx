@@ -15,10 +15,11 @@ import { plural } from "@/lib/hooks";
 import { C, F, R } from "@/theme";
 
 type Payload = MockRunnerPayload | MockResultPayload;
+const isShort = (item: MockRunnerPayload["items"][number]) => item.short ?? isPart1(item.n);
 
 export default function MockScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const q = useQuery({ queryKey: ["mock", id], queryFn: () => api<Payload>(`/api/m/mocks/${id}`), staleTime: 0 });
+  const q = useQuery({ queryKey: ["mock", id], queryFn: () => api<Payload>(`/api/m/mocks/${id}?format=2027`), staleTime: 0 });
   if (q.isLoading && !q.data) return <Loading label="Открываем вариант…" />;
   if (!q.data) return <Screen header={<Header title="Пробник" />}><ErrorBox message={errorText(q.error)} onRetry={() => q.refetch()} /></Screen>;
   return q.data.status === "running" ? <Runner data={q.data} onFinished={() => q.refetch()} /> : <Results data={q.data} onChanged={() => q.refetch()} />;
@@ -139,12 +140,12 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
     }
   }
 
-  const part1 = items.filter((it) => isPart1(it.n));
-  const part2 = items.filter((it) => !isPart1(it.n));
+  const part1 = items.filter(isShort);
+  const part2 = items.filter((it) => !isShort(it));
   const answered1 = part1.filter((it) => answers[it.problem.id]).length;
   const done2 = part2.filter((it) => photos[it.problem.id] || answers[it.problem.id]).length;
   const value = pid ? answers[pid] ?? "" : "";
-  const formatIssue = item && isPart1(item.n) ? blankAnswerProblem(value) : null;
+  const formatIssue = item && isShort(item) ? blankAnswerProblem(value) : null;
   const flagged = pid ? flags.includes(pid) : false;
 
   return (
@@ -192,7 +193,7 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
                 </T>
               </T>
               <T w="bold" size={12} color={C.inkSoft}>
-                {isPart1(item.n) ? "Часть 1 · краткий ответ · 1 балл" : `Часть 2 · развёрнутое решение · до ${item.maxPoints} ${item.maxPoints === 1 ? "балла" : "баллов"}`}
+                {isShort(item) ? "Часть 1 · краткий ответ · 1 балл" : `Часть 2 · развёрнутое решение · до ${item.maxPoints} ${item.maxPoints === 1 ? "балла" : "баллов"}`}
               </T>
             </View>
             <Pressable
@@ -212,7 +213,7 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
           <T w="semibold" size={17} style={{ lineHeight: 25 }} selectable>
             {item.problem.text}
           </T>
-          {isPart1(item.n) ? (
+          {isShort(item) ? (
             <View style={{ gap: 8 }}>
               <T w="extrabold" size={12} color={C.inkSoft}>
                 ОТВЕТ В БЛАНК

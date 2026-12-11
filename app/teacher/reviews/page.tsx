@@ -89,7 +89,7 @@ export default async function ReviewQueuePage(props: { searchParams: Promise<{ i
                           {r.skillTitle}
                         </span>
                         <span className="block text-[11px] font-bold text-ink-soft">
-                          {submittedLabel(r.submittedAt)} · до {maxPointsForTask(n)} б.
+                          {submittedLabel(r.submittedAt)} · до {maxPointsForTask(n, r.problem.id)} б.
                         </span>
                       </span>
                       <span aria-hidden className="text-lg font-black text-ink-soft/60 lg:hidden">›</span>

@@ -179,7 +179,7 @@ export async function reviewAttemptAction(
   const skill = problem?.skillId ? await getSkill(problem.skillId) : undefined;
 
   // Баллы: 0..макс. для номера ЕГЭ; полный балл всегда означает «одобрено».
-  const maxPoints = maxPointsForTask(problem?.egeTaskNumber);
+  const maxPoints = maxPointsForTask(problem?.egeTaskNumber, problem?.id);
   const parsedScore = parseReviewScore(score, maxPoints);
   if (!parsedScore.ok) return { error: `Баллы — целое число от 0 до ${maxPoints}` };
   const reviewScore = parsedScore.score;
