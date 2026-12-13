@@ -86,7 +86,7 @@ export default function MocksScreen() {
         <H2>Варианты</H2>
         {!d.allVariants ? (
           <T w="extrabold" size={13} color={C.amberText}>
-            Все 20 — в Pro
+            Все варианты — в Pro
           </T>
         ) : null}
       </Row>
@@ -96,7 +96,7 @@ export default function MocksScreen() {
             key={v.variant}
             onPress={() =>
               v.locked
-                ? say("Вариант в Pro", "Первый вариант бесплатный, все 20 открываются на тарифе Pro.")
+                ? say("Вариант в Pro", "Первый вариант бесплатный, остальные открываются на тарифе Pro.")
                 : d.active && d.active.variant === v.variant
                   ? router.push(`/mock/${d.active.id}`) // уже начат — продолжаем, а не «Начать» заново
                   : setPicked(v.variant)

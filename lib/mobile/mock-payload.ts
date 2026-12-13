@@ -19,7 +19,6 @@ import {
 import {
   FREE_VARIANTS,
   MOCK_MODES,
-  MOCK_VARIANT_COUNT,
   PASS_TEST_SCORE,
   SCALE_IS_ESTIMATE,
   isMockMode,
@@ -29,6 +28,7 @@ import {
 } from "@/lib/mock-attempt-format";
 import { summarizeMockVariant } from "@/lib/mock-summary";
 import { REFERENCE_VARIANT } from "@/lib/mock-reference-id";
+import { publishedMockNumbers } from "@/lib/mock-variants";
 import { mobileProblem } from "./api";
 import { diagramSvg } from "./diagram-svg";
 
@@ -36,8 +36,7 @@ const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOStrin
 
 export async function mockListPayload(user: User, allowReference = false) {
   const attempts = (await listMockAttempts(user.id)).filter((a) => allowReference || !isReferenceAttempt(a.items));
-  const variants = Array.from({ length: MOCK_VARIANT_COUNT }, (_, i) => {
-    const v = i + 1;
+  const variants = publishedMockNumbers().map((v) => {
     return { variant: v, locked: !canOpenVariant(user, v), ...summarizeMockVariant(attempts, v) };
   });
   const active = attempts.find((a) => !a.finishedAt);

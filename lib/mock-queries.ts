@@ -6,11 +6,11 @@
  *   флажков и времени → сдача (проверка первой части, вторая часть уходит
  *   репетитору или в самопроверку) → пересчёт баллов по мере проверки.
  */
-import { and, desc, eq, inArray, isNull, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import * as schema from "./db/schema";
 import type { Problem, User } from "./types";
-import { genId, getProblem, isEffectivelyPro, isStandaloneStudent, mapProblem, pushNotification } from "./queries";
+import { genId, getProblem, isEffectivelyPro, isStandaloneStudent, pushNotification } from "./queries";
 import { answersMatch } from "./actions-core";
 import { cleanImageDataUrl } from "./image-data";
 import {
@@ -49,10 +49,6 @@ export function canOpenVariant(user: User, variant: number): boolean {
   if (user.role !== "STUDENT") return false;
   if (!Number.isInteger(variant) || variant < 1 || variant > MOCK_VARIANT_COUNT) return false;
   return mockAccess(user).all || FREE_VARIANTS.includes(variant);
-}
-
-async function getMockBank(): Promise<Problem[]> {
-  return (await db.select().from(schema.problems).where(isNotNull(schema.problems.skillId))).map(mapProblem);
 }
 
 // ---------------- Чтение ----------------
@@ -132,7 +128,8 @@ export async function startMock(
   }
   if (!allowReference) return { error: "Обнови приложение или открой пробники на сайте" };
   const modeInfo = mockModeInfo(mode, true);
-  const items = newMockItems(await getMockBank(), variant, modeInfo.part2);
+  const items = newMockItems(variant, modeInfo.part2);
+  if (!items) return { error: "Экзаменационная редакция этого варианта пока недоступна" };
   const pilot = items.filter((it) => isReferenceProblem(it.problemId));
   const id = genId("mk");
   const now = new Date();

@@ -1,4 +1,5 @@
-import { DiagramSpec } from "@/lib/types";
+import ExamPlot from "./ExamPlot";
+import { DiagramSpec, ExamPlotSpec } from "@/lib/types";
 import TriangleAngles from "./TriangleAngles";
 import TriangleRight from "./TriangleRight";
 import TriangleCevian from "./TriangleCevian";
@@ -23,6 +24,8 @@ import TriangleExcircleDiagram from "./TriangleExcircleDiagram";
 export default function DiagramRenderer({ spec }: { spec: DiagramSpec }) {
   const { kind, ...props } = spec;
   switch (kind) {
+    case "examPlot":
+      return <ExamPlot spec={spec as ExamPlotSpec} />;
     case "triangleAngles":
       return <TriangleAngles {...(props as any)} />;
     case "triangleRight":

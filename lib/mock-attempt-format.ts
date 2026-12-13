@@ -8,6 +8,7 @@ import type { Problem } from "./types";
 export interface MockAttemptItem {
   n: number;
   problemId: string;
+  edition?: { id: string; revision: string };
   reference?: { problem: Problem; maxPoints: number; criteria: Criterion[] };
 }
 

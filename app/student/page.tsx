@@ -41,7 +41,7 @@ import StudentRightColumn from "@/components/StudentRightColumn";
 import DailyQuestsCard from "@/components/DailyQuestsCard";
 import { getDailyQuests } from "@/lib/daily-quests";
 import BottomTabBar from "@/components/BottomTabBar";
-import { MOCK_VARIANT_COUNT } from "@/lib/mock-exam";
+import { publishedMockNumbers } from "@/lib/mock-variants";
 import { targetScoreRecommendation } from "@/lib/curriculum-recommendations";
 import Mascot from "@/components/Mascot";
 import VerticalSkillPath from "@/components/VerticalSkillPath";
@@ -288,7 +288,7 @@ export default async function StudentDashboard(
       {standalone ? (
         <a href="/student/mock" className="flex-1 rounded-2xl bg-amber-light px-3.5 py-3 transition hover:brightness-95">
           <p className="text-[11px] font-black uppercase tracking-wide text-amber-text">Пробники</p>
-          <p className="mt-1 font-display text-[17px] font-black text-ink">{MOCK_VARIANT_COUNT} вариантов</p>
+          <p className="mt-1 font-display text-[17px] font-black text-ink">{publishedMockNumbers().length} вариантов</p>
           <p className="text-[12px] font-semibold text-ink-soft">в формате ЕГЭ</p>
         </a>
       ) : (

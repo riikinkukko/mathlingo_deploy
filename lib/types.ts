@@ -113,8 +113,16 @@ export interface TheoryCard {
 }
 
 // Параметры для параметрических SVG-диаграмм (см. components/diagrams).
+export interface ExamPlotSpec extends DiagramSpec {
+  kind: "examPlot";
+  range: [number, number, number, number];
+  curves: { label: string; points: [number, number][] }[];
+  marks: [number, number, string][];
+}
+
 export interface DiagramSpec {
   kind:
+    | "examPlot"
     | "triangleAngles"
     | "triangleRight"
     | "triangleCevian"

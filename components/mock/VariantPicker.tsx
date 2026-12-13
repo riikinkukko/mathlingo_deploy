@@ -4,7 +4,6 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { startMockAction, type StartMockState } from "@/app/actions-mock";
 import type { MockMode } from "@/lib/mock-exam";
 import { mockModeInfo } from "@/lib/mock-attempt-format";
-import { REFERENCE_VARIANT } from "@/lib/mock-reference-id";
 import { IconLock } from "../icons";
 import { pluralRu } from "@/lib/pluralize";
 
@@ -82,7 +81,7 @@ export default function VariantPicker({ variants, upgradeHref }: { variants: Var
           <form action={action} className="p-5 sm:p-6">
             <input type="hidden" name="variant" value={open} />
             <input type="hidden" name="mode" value={mode} />
-            <h2 className="font-display text-xl font-black">Вариант {open}{open === REFERENCE_VARIANT ? " · EQV1-01" : " · тренировочный"}</h2>
+            <h2 className="font-display text-xl font-black">Вариант {open} · ЕГЭ-2027</h2>
             {variants.filter((v) => v.variant === open && v.tries > 0).map((v) => (
               <p key={v.variant} className="text-sm text-ink-soft">
                 Попыток: {v.tries} · последний: {v.last ?? "—"}{v.lastPart1 ? " (часть 1)" : ""} · лучший: {v.best ?? "—"}

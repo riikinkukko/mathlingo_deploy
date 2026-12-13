@@ -20,6 +20,68 @@ import { referenceItems } from "../../lib/mock-reference";
 import { getPendingReviewsForTeacher } from "../../lib/queries";
 import { cleanup, makeUser } from "../helpers";
 
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { newMockItems, parseCatalog, publishedMockNumbers } from "../../lib/mock-variants";
+import { toPublicProblem } from "../../lib/queries";
+import { mockRunnerPayload } from "../../lib/mobile/mock-payload";
+
+// Public CI exercises the same parser without storing any private tasks or keys.
+if (!process.env.MOCK_CATALOG_PATH) {
+  const dir = mkdtempSync(join(tmpdir(), "mock-tests-"));
+  const file = join(dir, "catalog.json");
+  const variants = Array.from({ length: 5 }, (_, i) => {
+    const id = "EQV2-0" + (i + 1);
+    const problems = referenceItems(true).map(({ n, reference }) => {
+      const points = reference!.maxPoints;
+      const parts = n === 19 ? "а) x б) y в) z" : [13, 14, 17].includes(n) ? "а) x б) y" : "";
+      const curve = n === 11 || (n === 8 && i !== 3);
+      return {
+        id: id + "-" + String(n).padStart(2, "0"), n, level: "П", points,
+        answerType: n <= 12 ? "NUMBER" : "DETAILED", text: id + "/" + n + " " + parts,
+        correctAnswer: String(n + 50), explanation: "test explanation", editorial: { family: id },
+        criteria: Array.from({ length: points + 1 }, (_, points) => ({ points, text: "test " + points })),
+        diagram: curve ? { kind: "examPlot", range: [-1, 1, -1, 1], marks: [], curves: [
+          { label: "y=x", points: [[-1,-1],[1,1]] },
+        ] } : undefined,
+      };
+    });
+    return { id, variant: i+1, revision: "1", maxPrimary: 32, minutes: 235, problems };
+  });
+  writeFileSync(file, JSON.stringify({ format: 2027, shortThrough: 12, variantSet: "EQV2", variants }));
+  process.env.MOCK_CATALOG_PATH = file;
+  after(() => rmSync(dir, { recursive: true, force: true }));
+}
+
+const source = readFileSync(process.env.MOCK_CATALOG_PATH, "utf8");
+
+test("EQV2: только целые редакции, уникальные условия, семейства, 9 графиков", () => {
+  assert.deepEqual(publishedMockNumbers(), [1,2,3,4,5]);
+  const all = [...parseCatalog(source).values()].flat();
+  assert.equal(new Set(all.map(i => i.reference?.problem.text)).size, 95);
+  assert.equal(all.filter(i => i.reference?.problem.diagram).length, 9);
+  for (const i of all) {
+    assert.equal(maxPointsForTask(i.n, i.problemId), mockItemMax(i));
+    assert.deepEqual(i.reference!.criteria.map(c => c.points), Array.from({length: mockItemMax(i)+1}, (_,j) => mockItemMax(i)-j));
+    assert.doesNotMatch(JSON.stringify(toPublicProblem(i.reference!.problem)), /correctAnswer|explanation|criteria|editorial/);
+  }
+  for (const field of ["id", "text", "editorial"]) {
+    const { variants } = JSON.parse(source);
+    variants[1].problems[0][field] = variants[0].problems[0][field];
+    assert.throws(() => parseCatalog(JSON.stringify({ ...JSON.parse(source), variants })));
+  }
+  const doc = JSON.parse(source);
+  doc.variants[0].problems.pop();
+  assert.throws(() => parseCatalog(JSON.stringify(doc)));
+  const conflict = JSON.parse(source);
+  conflict.variants.push({ ...conflict.variants[0], revision: "2" });
+  assert.throws(() => parseCatalog(JSON.stringify(conflict)));
+  const edited = newMockItems(1, true)!;
+  edited[0].reference!.problem.text = "changed";
+  assert.notEqual(newMockItems(1, true)![0].reference!.problem.text, "changed");
+});
+
 after(cleanup);
 
 async function request(user: Awaited<ReturnType<typeof makeUser>>, path: string, method = "GET", data?: object) {
@@ -58,20 +120,22 @@ test("мобильный API: новая работа, бланк, сохран�
 
   const first = running.items[0].problem.id;
   const second = running.items[1].problem.id;
+  const key = newMockItems(1, true)![1].reference!.problem.correctAnswer;
+  const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
   const detailed = running.items[12].problem.id;
   const long = "Обоснование решения на нескольких строках\nОтбор корней";
   assert.equal((await save(await request(user, `/${id}`, "PATCH", {
-    answers: { [first]: "15/2", [second]: "020.00", [detailed]: long },
+    answers: { [first]: "15/2", [second]: "0" + key.replace(".", ","), [detailed]: long },
   }), context)).status, 200);
   assert.equal((await photo(await request(user, `/${id}/photo`, "POST", { problemId: first, image: null }), context)).status, 400);
-  assert.equal((await photo(await request(user, `/${id}/photo`, "POST", { problemId: detailed, image: null }), context)).status, 200);
+  assert.equal((await photo(await request(user, `/${id}/photo`, "POST", { problemId: detailed, image: PNG }), context)).status, 200);
   assert.equal((await getMockAttempt(id, user.id))?.answers[detailed], long);
 
   await db.update(schema.problems).set({ correctAnswer: "999" }).where(eq(schema.problems.id, second));
   try {
     assert.equal((await submit(await request(user, `/${id}/finish`, "POST"), context)).status, 200);
   } finally {
-    await db.update(schema.problems).set({ correctAnswer: "20" }).where(eq(schema.problems.id, second));
+    await db.update(schema.problems).set({ correctAnswer: key }).where(eq(schema.problems.id, second));
   }
   assert.equal((await selfScore(await request(user, `/${id}/self-score`, "POST", { problemId: detailed, score: 3 }), context)).status, 400);
   assert.equal((await selfScore(await request(user, `/${id}/self-score`, "POST", { problemId: detailed, score: 1 }), context)).status, 200);
@@ -81,6 +145,7 @@ test("мобильный API: новая работа, бланк, сохран�
   assert.equal(result.part1[0].correct, false);
   assert.equal(result.part1[1].correct, true);
   assert.equal(result.part2[0].textAnswer, long);
+  assert.ok(result.part2[0].hasImage);
   assert.deepEqual(result.part2[0].criteria.map((criterion: { points: number }) => criterion.points), [2, 1, 0]);
 
   const partial = await startMock(user, 1, "part1");
@@ -122,7 +187,7 @@ test("история: существующий №13 остаётся кратк
 test("все варианты создают полный формат, повтор не перезаписывает историю", async () => {
   const teacher = await makeUser({ role: "TEACHER" });
   const user = await makeUser({ teacherId: teacher.id });
-  for (let variant = 1; variant <= 20; variant++) {
+  for (let variant = 1; variant <= 5; variant++) {
     const start = await startMock(user, variant, "full");
     assert.ok("id" in start);
     const attempt = (await getMockAttempt(start.id, user.id))!;
@@ -133,6 +198,16 @@ test("все варианты создают полный формат, повт
     assert.equal(attempt.items.reduce((sum, item) => sum + mockItemMax(item), 0), 32);
     assert.equal(attempt.deadlineAt!.getTime() - attempt.startedAt.getTime(), 235 * 60_000);
     assert.deepEqual(attempt.answers, {});
+    assert.deepEqual(attempt.items, newMockItems(variant, true));
+    const payload = await mockRunnerPayload(attempt, user);
+    for (const item of payload.items) {
+      const original = JSON.parse(source).variants.find((v: {variant:number}) => v.variant === variant).problems[item.n-1];
+      assert.equal(item.problem.id, original.id);
+      assert.equal(attempt.items[item.n-1].reference!.problem.correctAnswer, original.correctAnswer);
+      assert.equal(!!item.problem.diagramSvg, !!original.diagram);
+      if (original.diagram) assert.match(item.problem.diagramSvg!, /<polyline/);
+      assert.doesNotMatch(JSON.stringify(item), /correctAnswer|explanation|criteria|editorial/);
+    }
     if (variant === 2) {
       assert.ok(attempt.items.some((item) => !item.problemId.startsWith("EQV1-01-")));
       const [a, b] = attempt.items;
@@ -144,13 +219,14 @@ test("все варианты создают полный формат, повт
     }
     await finishMock(user, start.id);
   }
+  for (let n = 6; n <= 20; n++) assert.ok("error" in await startMock(user, n, "full"));
   const restart = await startMock(user, 2, "full");
   assert.ok("id" in restart);
   const resumed = await startMock(user, 2, "full");
   assert.deepEqual(resumed, { activeId: restart.id });
   const available = await (await list(await request(user, "?format=2027"))).json();
   assert.equal(available.variants[1].tries, 2);
-  assert.equal(available.history.length, 20);
+  assert.equal(available.history.length, 5);
   assert.deepEqual((await getMockAttempt(restart.id, user.id))?.answers, {});
 });
 
@@ -161,7 +237,7 @@ test("репетитор получает критерии нового №14, �
   assert.ok("id" in started);
   const context = { params: Promise.resolve({ id: started.id }) };
   assert.equal((await submit(await request(student, `/${started.id}/finish`, "POST", {
-    answers: { "EQV1-01-14": "Геометрическое доказательство" },
+    answers: { "EQV2-01-14": "Геометрическое доказательство" },
   }), context)).status, 200);
   const [review] = await getPendingReviewsForTeacher(teacher.id);
   assert.equal(review.problem.egeTaskNumber, 14);
@@ -171,4 +247,53 @@ test("репетитор получает критерии нового №14, �
     () => runAsUser(teacher, () => reviewAttemptAction(review.attemptId, "approved", "", undefined, 3)));
   assert.ok("success" in result, JSON.stringify(result));
   assert.equal((await getMockAttempt(started.id, student.id))?.primaryScore, 3);
+});
+
+test("снятая с публикации редакция возобновляется и сдаётся по старому снимку", async () => {
+  const student = await makeUser({ plan: "pro" });
+  const items = referenceItems(true);
+  const id = "archive_" + student.id;
+  // The original EQV1 start registered these rows for the attempts FK.
+  await db.insert(schema.problems).values(items.map(i => i.reference!.problem)).onConflictDoNothing();
+  await db.insert(schema.mockAttempts).values({ id, studentId: student.id, variant: 6, mode: "free", items });
+  assert.deepEqual(await startMock(student, 6, "full"), { activeId: id });
+  await saveMockProgress(student, id, { answers: { [items[0].problemId]: items[0].reference!.problem.correctAnswer } });
+  await finishMock(student, id);
+  const saved = (await getMockAttempt(id, student.id))!;
+  assert.equal(saved.primaryScore, 1);
+  assert.deepEqual(saved.items, JSON.parse(JSON.stringify(items)));
+  assert.ok("error" in await startMock(student, 6, "full"));
+});
+
+test("EQV2: ошибка, скрытие, отмена, верная пересдача и очистка не удаляют историю", async () => {
+  const { getMistakesForStudent } = await import("../../lib/queries");
+  const { changeMistakeVisibility } = await import("../../lib/mistake-dismissals");
+  const { getMistakePractice } = await import("../../lib/practice");
+  const student = await makeUser();
+  const first = newMockItems(1, true)![0];
+  const problemId = first.problemId;
+  const key = first.reference!.problem.correctAnswer;
+  const visible = () => getMistakesForStudent(student.id, true);
+  async function run(answer: string) {
+    const started = await startMock(student, 1, "full");
+    assert.ok("id" in started);
+    await saveMockProgress(student, started.id, { answers: { [problemId]: answer } });
+    await finishMock(student, started.id);
+    return started.id;
+  }
+  const id = await run(key === "1" ? "2" : "1");
+  const [wrong] = await visible();
+  assert.equal(wrong.problem.id, problemId);
+  const item = { problemId, revision: wrong.revision };
+  await changeMistakeVisibility(student.id, { action: "hide", item });
+  assert.equal((await visible()).length, 0);
+  await changeMistakeVisibility(student.id, { action: "undo", item });
+  assert.equal((await getMistakePractice(student, problemId)).items[0]?.problem.id, problemId);
+  const second = await run(key);
+  assert.notEqual(id, second);
+  assert.equal((await visible())[0].resolved, true);
+  await changeMistakeVisibility(student.id, { action: "clear" });
+  assert.equal((await visible()).length, 0);
+  assert.equal((await getMockAttempt(id, student.id))!.primaryScore, 0);
+  assert.equal((await getMockAttempt(second, student.id))!.primaryScore, 1);
 });

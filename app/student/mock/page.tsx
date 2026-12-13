@@ -5,11 +5,11 @@ import LineChart, { type LinePoint } from "@/components/charts/LineChart";
 import { autoFinishIfExpired, canOpenVariant, getActiveMock, listMockAttempts, mockAccess } from "@/lib/mock-queries";
 import {
   MOCK_MODES,
-  MOCK_VARIANT_COUNT,
   SCALE_IS_ESTIMATE,
   formatDuration,
   isMockMode,
 } from "@/lib/mock-exam";
+import { publishedMockNumbers } from "@/lib/mock-variants";
 import { isStandaloneStudent } from "@/lib/queries";
 import { mockAttemptMax } from "@/lib/mock-attempt-format";
 import { summarizeMockVariant } from "@/lib/mock-summary";
@@ -28,8 +28,7 @@ export default async function MockListPage() {
   const access = mockAccess(user);
   const standalone = isStandaloneStudent(user);
 
-  const variants: VariantCard[] = Array.from({ length: MOCK_VARIANT_COUNT }, (_, i) => {
-    const v = i + 1;
+  const variants: VariantCard[] = publishedMockNumbers().map((v) => {
     return { variant: v, locked: !canOpenVariant(user, v), ...summarizeMockVariant(attempts, v) };
   });
 
@@ -105,7 +104,7 @@ export default async function MockListPage() {
               <h2 className="font-display text-lg font-black text-ink">Варианты</h2>
               {!access.all && (
                 <a href="/student/upgrade" className="text-[13px] font-black text-amber-text hover:underline">
-                  Все {MOCK_VARIANT_COUNT} вариантов — в Pro
+                  Все варианты — в Pro
                 </a>
               )}
             </div>
