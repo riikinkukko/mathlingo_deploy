@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import Animated, { FadeInDown, FadeInRight, interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
@@ -181,15 +182,11 @@ function Theory({ cards, title, onDone }: { cards: TheoryCardM[]; title: string;
           <H2>{card.title}</H2>
           {card.formula ? (
             <View style={{ backgroundColor: C.pineLight, borderRadius: 14, padding: 12 }}>
-              <T w="black" size={17} color={C.pineDark} style={{ textAlign: "center" }} selectable>
-                {card.formula}
-              </T>
+              <MathText color={C.pineDark}>{card.formula}</MathText>
             </View>
           ) : null}
+          <MathText>{card.body}</MathText>
           {card.diagramSvg ? <Diagram svg={card.diagramSvg} /> : null}
-          <T style={{ lineHeight: 23 }} selectable>
-            {card.body}
-          </T>
         </Card>
         </Animated.View>
       </ScrollView>
@@ -246,11 +243,11 @@ function Done({ data, earned }: { data: Extract<SkillPayload, { status: "ok" }>;
           <T w="black" color={C.amberText}>
             Так выглядит задача второй части{data.detailedPreview.egeTaskNumber ? ` (№${data.detailedPreview.egeTaskNumber})` : ""}
           </T>
-          <T>{data.detailedPreview.text}</T>
+          <MathText>{data.detailedPreview.text}</MathText>
           <T w="extrabold" size={12} color={C.pineStrong}>
             ЭТАЛОННОЕ РЕШЕНИЕ
           </T>
-          <T size={14}>{data.detailedPreview.solution}</T>
+          <MathText>{data.detailedPreview.solution}</MathText>
           <T size={13} color={C.inkSoft}>
             Решать такие задачи с проверкой можно в Pro.
           </T>

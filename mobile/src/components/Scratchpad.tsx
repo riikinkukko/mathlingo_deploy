@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   Keyboard,
@@ -658,7 +659,7 @@ export default function Scratchpad({
         {showText ? (
           <Animated.View entering={FadeIn} exiting={FadeOut} style={{ maxHeight: 160, borderBottomWidth: 1, borderBottomColor: C.lineSoft, backgroundColor: C.paper }}>
             <ScrollView contentContainerStyle={{ padding: 12 }}>
-              <T w="semibold" size={15}>{problemText}</T>
+              <MathText size={16}>{problemText}</MathText>
             </ScrollView>
           </Animated.View>
         ) : null}

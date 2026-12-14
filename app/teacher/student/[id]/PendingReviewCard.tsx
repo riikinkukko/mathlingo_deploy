@@ -1,4 +1,5 @@
 "use client";
+import MathText from "@/components/MathText";
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -97,7 +98,7 @@ export default function PendingReviewCard({
           </span>
         </span>
       </div>
-      <p className="mb-3 text-sm font-semibold text-ink">{review.problem.text}</p>
+      <MathText className="mb-3 text-ink">{review.problem.text}</MathText>
 
       <div className="mb-3 rounded-xl border border-line bg-paper p-3">
         <p className="mb-1 text-xs font-extrabold uppercase text-ink-soft">Ответ ученика</p>

@@ -1,4 +1,5 @@
 "use client";
+import MathText from "@/components/MathText";
 
 import { useState } from "react";
 import { PublicProblem, TheoryCard } from "@/lib/types";
@@ -294,11 +295,11 @@ function DetailedPreview({ preview }: { preview: { text: string; solution: strin
           Задача второй части · Pro
         </span>
       </div>
-      <p className="text-[15px] font-semibold leading-relaxed text-ink">{preview.text}</p>
+      <MathText className="text-ink">{preview.text}</MathText>
       {open ? (
         <div className="mt-3 rounded-xl bg-paper p-3">
           <p className="mb-1 text-[12px] font-extrabold text-ink-soft">Эталонное решение</p>
-          <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink">{preview.solution}</p>
+          <MathText className="text-ink">{preview.solution}</MathText>
         </div>
       ) : (
         <button type="button" onClick={() => setOpen(true)} className="mt-3 text-[14px] font-extrabold text-violet-text underline-offset-2 hover:underline">

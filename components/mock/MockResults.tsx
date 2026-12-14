@@ -3,7 +3,8 @@ import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import type { Problem } from "@/lib/types";
 import SelfCheck from "./SelfCheck";
-import DiagramRenderer from "../diagrams/DiagramRenderer";
+import MathText from "@/components/MathText";
+import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
 import { listMockAttempts, part2States, type MockAttemptRow, type Part2State } from "@/lib/mock-queries";
 import { PASS_TEST_SCORE, SCALE_IS_ESTIMATE, humanDuration } from "@/lib/mock-exam";
 import { isReferenceAttempt, isShortMockItem, mockAttemptMax } from "@/lib/mock-attempt-format";
@@ -255,15 +256,11 @@ export default async function MockResults({
                     </span>
                   </summary>
                   <div className="space-y-3 bg-paper/60 px-4 pb-4 pt-1">
-                    {p.diagram && (
-                      <div className="h-44 rounded-2xl border border-line-soft bg-white p-2">
-                        <DiagramRenderer spec={p.diagram} />
-                      </div>
-                    )}
-                    <p className="whitespace-pre-line text-[14px] font-semibold leading-relaxed text-ink">{p.text}</p>
+                    <MathText className="text-ink">{p.text}</MathText>
+                    {p.diagram && <ZoomDiagram spec={p.diagram} />}
                     <div className="rounded-2xl bg-white p-3">
                       <p className="mb-1 text-[12px] font-black text-pine-dark">Разбор</p>
-                      <p className="whitespace-pre-line text-[14px] leading-relaxed text-ink">{p.explanation}</p>
+                      <MathText className="text-ink">{p.explanation}</MathText>
                     </div>
                     {p.skillId && !isTeacher && (
                       <a href={`/student/skill/${p.skillId}`} className="inline-block text-[13px] font-black text-pine hover:underline">
@@ -376,12 +373,8 @@ function Part2Card({
 
       <details className="mt-3">
         <summary className="cursor-pointer text-[13px] font-black text-ink-soft hover:text-pine">Условие</summary>
-        {p.diagram && (
-          <div className="mt-2 h-44 rounded-2xl border border-line-soft bg-paper p-2">
-            <DiagramRenderer spec={p.diagram} />
-          </div>
-        )}
-        <p className="mt-2 whitespace-pre-line text-[14px] font-semibold leading-relaxed text-ink">{p.text}</p>
+        <MathText className="mt-2 text-ink">{p.text}</MathText>
+        {p.diagram && <ZoomDiagram spec={p.diagram} />}
       </details>
 
       {st.hasImage && st.attemptId && (
@@ -415,9 +408,9 @@ function Part2Card({
       <details className="mt-3">
         <summary className="cursor-pointer text-[13px] font-black text-pine">Эталонное решение</summary>
         <div className="mt-2 space-y-2 rounded-2xl bg-paper p-3 text-[14px] leading-relaxed text-ink">
-          <p className="whitespace-pre-line">{p.correctAnswer}</p>
+          <MathText>{p.correctAnswer}</MathText>
           {p.explanation && p.explanation !== p.correctAnswer && (
-            <p className="whitespace-pre-line text-ink-soft">{p.explanation}</p>
+            <MathText className="text-ink-soft">{p.explanation}</MathText>
           )}
         </div>
       </details>

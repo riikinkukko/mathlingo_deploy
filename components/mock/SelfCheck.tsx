@@ -1,4 +1,5 @@
 "use client";
+import MathText from "@/components/MathText";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -47,7 +48,7 @@ export default function SelfCheck({
         <span className="font-display text-xl font-black text-pine-dark">{score}</span>
         <span className="min-w-0 flex-1 text-[13px] leading-snug text-ink">
           <span className="block font-black">Твоя оценка по критериям</span>
-          {c?.text}
+          <MathText>{c?.text}</MathText>
         </span>
         <button
           type="button"
@@ -83,7 +84,7 @@ export default function SelfCheck({
                 className="mt-0.5 h-4 w-4 shrink-0 accent-[#12804F]"
               />
               <span className="w-6 shrink-0 font-display text-[15px] font-black text-ink">{c.points}</span>
-              <span className="text-[13px] leading-snug text-ink">{c.text}</span>
+              <MathText className="text-ink">{c.text}</MathText>
             </label>
           );
         })}

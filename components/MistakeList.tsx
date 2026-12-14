@@ -1,4 +1,5 @@
 "use client";
+import MathText from "@/components/MathText";
 
 import { useState, useTransition } from "react";
 import { changeMistakeAction } from "@/app/actions-mistakes";
@@ -49,7 +50,7 @@ export default function MistakeList({ items }: { items: MistakeListItem[] }) {
                 <div key={m.id} className={`card flex flex-wrap items-center gap-3 p-3.5 ${resolved ? "" : "border-2 border-coral-light"}`}>
                   {resolved ? <IconCheck className="h-4 w-4 text-pine" /> : <IconClose className="h-4 w-4 text-coral" />}
                   <div className="min-w-[10rem] flex-1">
-                    <p className="truncate text-[13px] text-ink">{m.text}</p>
+                    <MathText className="text-ink">{m.text}</MathText>
                     <p className="text-[11px] text-ink-soft">{m.chapterTitle} · {m.skillTitle}</p>
                   </div>
                   {!resolved && <a className="text-sm font-bold text-pine" href={`/student/mistakes/practice?problem=${encodeURIComponent(m.id)}`}>Перерешать</a>}

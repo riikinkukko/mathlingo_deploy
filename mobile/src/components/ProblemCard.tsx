@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { say } from "@/lib/alert";
 import { Animated, Image, Modal, Pressable, ScrollView, Switch, TextInput, View, useWindowDimensions } from "react-native";
@@ -166,9 +167,9 @@ export default function ProblemCard({
 
   return (
     <View style={{ gap: 12 }} onLayout={(e) => setCardW(e.nativeEvent.layout.width)}>
-      <Row style={{ justifyContent: "space-between" }}>
+      <Row style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         {problem.egeTaskNumber ? <Pill text={`№${problem.egeTaskNumber} ЕГЭ`} bg={C.amberLight} color={C.amberText} /> : <View />}
-        <Row gap={14}>
+        <Row gap={14} style={{ maxWidth: "100%", flexWrap: "wrap" }}>
           {!problem.diagramSvg ? (
             <Pressable onPress={() => setSketchOpen(true)} hitSlop={8} accessibilityLabel="Открыть черновик">
               <Row gap={4}>
@@ -194,39 +195,24 @@ export default function ProblemCard({
 
       {formulaOpen && problem.keyFormula ? (
         <View style={{ backgroundColor: C.pineLight, borderRadius: 14, padding: 12 }}>
-          <T w="bold" color={C.pineDark}>
-            {problem.keyFormula}
-          </T>
+          <MathText color={C.pineDark}>{problem.keyFormula}</MathText>
         </View>
       ) : null}
 
+      <MathText>{problem.text}</MathText>
       {problem.photoPath ? <TaskPhoto path={problem.photoPath} /> : null}
 
       {problem.diagramSvg ? (
         <View style={{ gap: 6 }}>
+          <Diagram svg={problem.diagramSvg} />
           <PressScale onPress={() => setSketchOpen(true)} scaleTo={0.98} accessibilityLabel="Открыть черновик на чертеже">
-            <Diagram svg={problem.diagramSvg} />
-            <View style={{ position: "absolute", right: 10, top: 10, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: C.white, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 9, height: 32 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44 }}>
               <PencilIcon color={C.inkSoft} />
-              <T w="extrabold" size={12} color={C.inkSoft}>
-                Черновик
-              </T>
+              <T w="bold" size={14} color={C.inkSoft}>{hasSketch ? "Продолжить в черновике" : "Открыть черновик"}</T>
             </View>
-            {hasSketch ? (
-              <View style={{ position: "absolute", left: 10, top: 10 }}>
-                <Pill text="есть пометки" bg={C.coralLight} color={C.coralText} />
-              </View>
-            ) : null}
           </PressScale>
-          <T w="bold" size={12} color={C.inkSoft}>
-            {hasSketch ? "Пометки сохранены — нажми, чтобы продолжить" : "Нажми на чертёж, чтобы чертить и решать"}
-          </T>
         </View>
       ) : null}
-
-      <T w="semibold" size={17} style={{ lineHeight: 25 }} selectable>
-        {problem.text}
-      </T>
 
       {needsRevision ? (
         <Card style={{ backgroundColor: C.coralLight, borderColor: C.coralLight, gap: 4 }}>
@@ -256,7 +242,7 @@ export default function ProblemCard({
                       padding: 14,
                     }}
                   >
-                    <T w="bold">{c.text}</T>
+                    <MathText passive>{c.text}</MathText>
                   </Pressable>
                 );
               })}
@@ -514,13 +500,13 @@ function FeedbackPanel({ feedback, onReveal, busy }: { feedback: Feedback; onRev
             <T w="black" size={17} color={C.pineDark}>
               {feedback.selfChecked ? "Решение сохранено" : "Верно!"}
             </T>
-            <T size={13} color={C.pineDark}>
+            <MathText size={13} color={C.pineDark}>
               {feedback.offline
                 ? "Проверили без сети — разбор подтянется, когда появится интернет."
                 : feedback.selfChecked
                   ? "Сравни своё решение с эталоном ниже."
                   : `Ответ: ${feedback.correctAnswer}`}
-            </T>
+            </MathText>
           </View>
         </Row>
         {feedback.questsDone?.length ? (
@@ -537,9 +523,7 @@ function FeedbackPanel({ feedback, onReveal, busy }: { feedback: Feedback; onRev
             <T w="extrabold" size={12} color={C.pineStrong} style={{ marginBottom: 4 }}>
               {feedback.selfChecked ? "ЭТАЛОННОЕ РЕШЕНИЕ" : "РАЗБОР"}
             </T>
-            <T style={{ lineHeight: 22 }} selectable>
-              {feedback.selfChecked ? feedback.correctAnswer : feedback.explanation}
-            </T>
+            <MathText>{feedback.selfChecked ? feedback.correctAnswer : feedback.explanation}</MathText>
           </View>
         ) : null}
       </Card>
@@ -554,7 +538,7 @@ function FeedbackPanel({ feedback, onReveal, busy }: { feedback: Feedback; onRev
             Пока неверно{feedback.offline ? " · без сети" : ""}
           </T>
         </Row>
-        {feedback.hint ? <T style={{ lineHeight: 22 }}>{feedback.hint}</T> : null}
+        {feedback.hint ? <MathText>{feedback.hint}</MathText> : null}
         {feedback.canReveal ? <Button title="Показать решение" kind="secondary" small onPress={onReveal} loading={busy} /> : null}
       </Card>
     );

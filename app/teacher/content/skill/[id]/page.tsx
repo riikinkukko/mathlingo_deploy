@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { requireContentEditor } from "@/lib/content-guard";
 import { notFound } from "next/navigation";
 import { getSkill, getChapter, getProblemsForSkill, countAttemptsForProblem } from "@/lib/queries";
@@ -78,7 +79,7 @@ export default async function SkillEditPage(
             return (
               <div key={p.id} className="card flex items-start justify-between gap-3 p-3.5 text-sm">
                 <a href={`/teacher/content/skill/${skill.id}/problem/${p.id}/edit`} className="min-w-0 flex-1">
-                  <p className="text-ink">{p.text}</p>
+                  <MathText className="text-ink">{p.text}</MathText>
                   <p className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-ink-soft">
                     <span>{p.answerType === "DETAILED" ? "развёрнутый ответ" : `ответ: ${p.correctAnswer}`}</span>
                     <span>· {(p.tier ?? "core") === "core" ? "в уроке" : "только в банке"}</span>

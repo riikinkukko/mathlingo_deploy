@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import type { StudentQuestionView } from "@/lib/queries";
 
 function when(iso: string) {
@@ -32,7 +33,7 @@ export default function QuestionCard({
           <span className="rounded-pill bg-violet-light px-2 py-0.5 font-black text-violet-text">ждёт ответа</span>
         )}
       </div>
-      <p className="text-[15px] leading-relaxed text-ink">{q.problemText}</p>
+      <MathText className="text-ink">{q.problemText}</MathText>
       {q.studentAnswer && (
         <p className="mt-2 text-[13px] text-ink-soft">
           Ответ ученика: <span className="font-mono font-bold text-ink">{q.studentAnswer}</span>

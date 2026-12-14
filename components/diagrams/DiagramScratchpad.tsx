@@ -1,4 +1,5 @@
 "use client";
+import MathText from "@/components/MathText";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -948,7 +949,7 @@ export default function DiagramScratchpad({
             <span className="mt-0.5 shrink-0 rounded-pill bg-amber-light px-2 py-0.5 text-[11px] font-black text-amber-text">№{egeNumber}</span>
           )}
           <span className={`min-w-0 flex-1 text-[13px] font-bold leading-snug text-ink-soft ${condOpen ? "whitespace-pre-wrap text-[15px] text-ink" : "truncate"}`}>
-            {problemText}
+            {condOpen ? <MathText>{problemText}</MathText> : problemText}
           </span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={`mt-0.5 shrink-0 text-ink-soft transition ${condOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
         </button>

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { TheoryCard } from "@/lib/types";
-import DiagramRenderer from "./diagrams/DiagramRenderer";
+import MathText from "@/components/MathText";
+import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
 import { IconBook } from "./icons";
 import Mascot from "./Mascot";
 
@@ -49,18 +50,12 @@ export default function TheoryCards({
           <div className="min-w-0 flex-1 pt-1">
             <h3 className="font-display text-xl font-black text-ink">{card.title}</h3>
             {card.formula && (
-              <div className="mt-2 inline-block rounded-xl bg-pine-light px-4 py-2 font-mono text-base font-bold text-pine-dark">
-                {card.formula}
-              </div>
+              <MathText className="mt-2 rounded-xl bg-pine-light px-4 py-2 text-pine-dark">{card.formula}</MathText>
             )}
           </div>
         </div>
-        {card.diagram && (
-          <div className="mb-4 h-40 rounded-2xl bg-pine-light/30 p-2">
-            <DiagramRenderer spec={card.diagram} />
-          </div>
-        )}
-        <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">{card.body}</p>
+        <MathText className="mt-1 text-ink-soft">{card.body}</MathText>
+        {card.diagram && <ZoomDiagram spec={card.diagram} />}
       </div>
 
       <div className="mt-4 flex items-center justify-center gap-2">

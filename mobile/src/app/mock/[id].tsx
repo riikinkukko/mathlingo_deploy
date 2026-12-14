@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { say } from "@/lib/alert";
 import { AppState, Image, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
@@ -201,9 +202,9 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
       </View>
 
       {item ? (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 100 }} keyboardShouldPersistTaps="handled">
+        <ScrollView key={item.problem.id} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
           <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <T w="black" size={34} style={{ lineHeight: 38 }}>
                 {item.n}
                 <T w="bold" size={13} color={C.inkSoft}>
@@ -229,10 +230,8 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
               </T>
             </Pressable>
           </Row>
+          <MathText>{item.problem.text}</MathText>
           {item.problem.diagramSvg ? <Diagram svg={item.problem.diagramSvg} /> : null}
-          <T w="semibold" size={17} style={{ lineHeight: 25 }} selectable>
-            {item.problem.text}
-          </T>
           {isShort(item) ? (
             <View style={{ gap: 8 }}>
               <T w="extrabold" size={12} color={C.inkSoft}>
@@ -308,7 +307,7 @@ function Runner({ data, onFinished }: { data: MockRunnerPayload; onFinished: () 
         </ScrollView>
       ) : null}
 
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 8, padding: 12, paddingBottom: insets.bottom + 12, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.lineSoft }}>
+      <View style={{ flexShrink: 0, flexDirection: "row", gap: 8, padding: 12, paddingBottom: insets.bottom + 12, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.lineSoft }}>
         <KeyBtn label="←" onPress={() => setIndex(Math.max(0, index - 1))} big />
         <Pressable onPress={() => setSheet(true)} style={{ flex: 1, height: 50, borderRadius: 16, backgroundColor: C.paper, alignItems: "center", justifyContent: "center" }}>
           <T w="black">
@@ -590,13 +589,13 @@ function Results({ data, onChanged }: { data: MockResultPayload; onChanged: () =
               </Pressable>
               {isOpen ? (
                 <View style={{ padding: 12, paddingTop: 0, gap: 10 }}>
+                  <MathText>{p.text}</MathText>
                   {p.diagramSvg ? <Diagram svg={p.diagramSvg} /> : null}
-                  <T w="semibold">{p.text}</T>
                   <View style={{ backgroundColor: C.pineLight, borderRadius: 14, padding: 12 }}>
                     <T w="extrabold" size={12} color={C.pineStrong}>
                       РАЗБОР
                     </T>
-                    <T style={{ lineHeight: 22 }}>{p.explanation}</T>
+                    <MathText>{p.explanation}</MathText>
                   </View>
                 </View>
               ) : null}
@@ -663,7 +662,7 @@ function Part2Card({ mockId, p, hasTeacher, onChanged }: { mockId: string; p: Mo
         </T>
         <Pill text={badge.t} bg={badge.bg} color={badge.c} />
       </Row>
-      <T numberOfLines={showSolution ? undefined : 3}>{p.text}</T>
+      <MathText>{p.text}</MathText>
       {p.feedback ? (
         <T style={{ backgroundColor: C.pineLight, padding: 10, borderRadius: 12 }}>
           <T w="black" color={C.pineDark}>
@@ -680,10 +679,8 @@ function Part2Card({ mockId, p, hasTeacher, onChanged }: { mockId: string; p: Mo
       {showSolution ? (
         <View style={{ backgroundColor: C.paper, borderRadius: 14, padding: 12, gap: 6 }}>
           {p.diagramSvg ? <Diagram svg={p.diagramSvg} /> : null}
-          <T style={{ lineHeight: 22 }} selectable>
-            {p.solution}
-          </T>
-          {p.explanation ? <T color={C.inkSoft}>{p.explanation}</T> : null}
+          <MathText>{p.solution}</MathText>
+          {p.explanation ? <MathText color={C.inkSoft}>{p.explanation}</MathText> : null}
         </View>
       ) : null}
       {!hasTeacher && p.criteria ? (
@@ -698,9 +695,7 @@ function Part2Card({ mockId, p, hasTeacher, onChanged }: { mockId: string; p: Mo
                 <T w="black" size={16} style={{ width: 18 }}>
                   {saving === c.points ? "…" : c.points}
                 </T>
-                <T size={13} style={{ flex: 1 }}>
-                  {c.text}
-                </T>
+                <View style={{ flex: 1 }}><MathText passive size={15}>{c.text}</MathText></View>
               </Pressable>
             );
           })}

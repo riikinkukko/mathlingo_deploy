@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import Animated from "react-native-reanimated";
@@ -26,7 +27,7 @@ export default function Questions() {
               {x.egeTaskNumber ? <Pill text={`№${x.egeTaskNumber}`} bg={C.amberLight} color={C.amberText} /> : <View />}
               <T size={12} color={C.inkSoft}>{dateLabel(x.createdAt)}</T>
             </Row>
-            <T w="semibold" numberOfLines={3}>{x.problemText}</T>
+            <MathText size={16}>{x.problemText}</MathText>
             {x.message ? (
               <View style={{ backgroundColor: C.paper, borderRadius: 12, padding: 10 }}>
                 <T size={12} w="extrabold" color={C.inkSoft}>ТВОЙ ВОПРОС{x.hasSketch ? " · с черновиком" : ""}</T>

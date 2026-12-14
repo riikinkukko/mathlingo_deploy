@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SeoShell, { SeoCta } from "@/components/seo/SeoShell";
 import { ARTICLES, articleUrl } from "@/lib/seo/articles";
-import DiagramRenderer from "@/components/diagrams/DiagramRenderer";
+import MathText from "@/components/MathText";
+import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
 import { EGE_TASKS, EGE_TOPICS } from "@/lib/seo/ege-content";
 import { getAllTaskStats, getSampleProblem, PART1_LAST, pointsFor, type SampleProblem, type TaskStats } from "@/lib/seo/ege-data";
 import { pluralRu } from "@/lib/pluralize";
@@ -108,23 +109,19 @@ export default async function EgeTaskPage(props: { params: Promise<{ slug: strin
         {sample && (
           <section className="mt-8 rounded-[20px] border border-line-soft bg-white p-5">
             <p className="text-[12px] font-black uppercase tracking-wide text-ink-soft">Пример задачи · {sample.skillTitle}</p>
-            {sample.diagram && (
-              <div className="mx-auto mt-3 max-w-sm">
-                <DiagramRenderer spec={sample.diagram} />
-              </div>
-            )}
-            <p className="mt-3 whitespace-pre-wrap text-[16px] leading-relaxed text-ink">{sample.text}</p>
+            <MathText className="mt-3 text-ink">{sample.text}</MathText>
+            {sample.diagram && <ZoomDiagram spec={sample.diagram} />}
             <details className="group mt-4 rounded-2xl bg-pine-light/50 p-4">
               <summary className="cursor-pointer list-none font-extrabold text-pine-dark">
                 Показать {sample.answerType === "DETAILED" ? "решение" : "ответ и разбор"}{" "}
                 <span className="inline-block transition group-open:rotate-90">›</span>
               </summary>
               {sample.answerType !== "DETAILED" && (
-                <p className="mt-3 text-[15px] font-black text-ink">Ответ: {sample.correctAnswer}</p>
+                <MathText className="mt-3 text-ink">{"Ответ: " + sample.correctAnswer}</MathText>
               )}
-              <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-ink-soft">
+              <MathText className="mt-2 text-ink-soft">
                 {sample.answerType === "DETAILED" ? sample.correctAnswer : sample.explanation}
-              </p>
+              </MathText>
             </details>
           </section>
         )}

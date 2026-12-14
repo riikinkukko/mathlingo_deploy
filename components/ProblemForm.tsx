@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Problem } from "@/lib/types";
-import DiagramRenderer from "./diagrams/DiagramRenderer";
+import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
 
 export default function ProblemForm({
   action,
@@ -177,9 +177,7 @@ export default function ProblemForm({
           <p className="mt-1 text-xs text-coral">Некорректный JSON — при сохранении диаграмма будет пропущена.</p>
         )}
         {diagramPreview && !diagramError && (
-          <div className="mt-2 h-40 w-56 rounded-xl border border-line bg-pine-light p-2">
-            <DiagramRenderer spec={diagramPreview as any} />
-          </div>
+          <ZoomDiagram spec={diagramPreview as any} />
         )}
       </div>
 

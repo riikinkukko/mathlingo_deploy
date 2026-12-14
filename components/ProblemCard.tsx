@@ -1,4 +1,6 @@
 "use client";
+import MathText from "@/components/MathText";
+import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
 
 import { useState, useTransition, useRef, useEffect } from "react";
 import PaidReviewOffer from "./PaidReviewOffer";
@@ -261,7 +263,7 @@ export default function ProblemCard({
     <div className={`card p-5 sm:p-6 ${solved ? "border-pine-light bg-pine-light/30" : ""}`}>
       {/* Панель инструментов: ЕГЭ-чип слева, Формула/Теория справа —
           обе открывают шпаргалку оверлеем, не уводя со задачи. */}
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {problem.egeTaskNumber && (
             <span className="whitespace-nowrap rounded-pill bg-amber-light px-2.5 py-1 text-[11px] font-extrabold text-amber-text">
@@ -275,7 +277,7 @@ export default function ProblemCard({
             </span>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex max-w-full flex-wrap items-center gap-1.5">
           {problem.keyFormula && (
             <button
               type="button"
@@ -335,15 +337,15 @@ export default function ProblemCard({
               <Mascot mood="hint" size={48} float={false} />
               <p className="font-display text-lg font-black text-ink">Формула-подсказка</p>
             </div>
-            <p className="rounded-2xl bg-pine-light px-4 py-3 font-mono text-base font-bold text-pine-dark">
-              {problem.keyFormula}
-            </p>
+            <MathText className="rounded-2xl bg-pine-light px-4 py-3 text-pine-dark">{problem.keyFormula}</MathText>
             <button onClick={() => setFormulaOpen(false)} className="btn-primary mt-5 w-full">
               Понятно
             </button>
           </div>
         </div>
       )}
+
+      <MathText className="mb-4 text-ink">{problem.text}</MathText>
 
       {/* Фото страницы сборника — условие задачи репетитора «из Ященко» */}
       {problem.photoId && (
@@ -366,24 +368,25 @@ export default function ProblemCard({
             type="button"
             aria-label="Открыть черновик для пометок на диаграмме"
             onClick={() => setScratchpadOpen(true)}
-            className="group relative mb-1.5 block h-44 w-full rounded-2xl border border-line-soft bg-paper p-2 text-left transition hover:border-pine"
+            className="group mb-1.5 block w-full rounded-2xl border border-line-soft bg-white p-2 text-left transition hover:border-pine"
           >
-            <div ref={diagramBoxRef} className="h-full w-full">
+            <div ref={diagramBoxRef} className="diagram-fit">
               <DiagramRenderer spec={problem.diagram} />
             </div>
-            <span className="absolute right-2.5 top-2.5 flex h-9 items-center gap-1.5 rounded-[12px] border border-line bg-white px-2.5 text-[12px] font-extrabold text-ink-soft shadow-soft transition group-active:scale-95">
+            <span className="mx-auto mt-1 flex w-fit items-center gap-1.5 rounded-[12px] border border-line bg-white px-2.5 py-2 text-[12px] font-extrabold text-ink-soft">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
               Черновик
             </span>
             {hasSketch && (
-              <span className="absolute left-2.5 top-2.5 rounded-pill bg-coral-light px-2 py-0.5 text-[10px] font-extrabold text-coral-text">
+              <span className="block text-center text-xs font-bold text-coral-text">
                 есть пометки
               </span>
             )}
           </button>
-          <p className="mb-4 text-[12px] font-bold text-ink-soft">
-            {hasSketch ? "Пометки сохранены — нажми, чтобы продолжить" : "Нажми на чертёж, чтобы чертить и решать"}
-          </p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-1 text-[12px] text-ink-soft">
+            <span>{hasSketch ? "Пометки сохранены" : "На чертеже можно делать пометки"}</span>
+            <ZoomDiagram spec={problem.diagram} triggerOnly />
+          </div>
         </>
       )}
 
@@ -404,10 +407,6 @@ export default function ProblemCard({
           }}
         />
       )}
-
-      <p className="mb-4 whitespace-pre-line text-[16px] font-semibold leading-relaxed text-ink" style={{ textWrap: "pretty" as any }}>
-        {problem.text}
-      </p>
 
       {needsRevision && (feedback || rev?.image || rev?.score !== undefined) && !pendingReview && (
         <div className="mb-4 rounded-2xl border-2 border-coral-light bg-coral-light p-3.5 text-sm">
@@ -611,7 +610,7 @@ export default function ProblemCard({
               </p>
               <p className="text-ink-soft">
                 {/* У своих задач репетитора подсказки может не быть — не показываем пустое «Подсказка:». */}
-                {wrongState.hint?.trim() || "Проверь вычисления и попробуй ещё раз."}
+                <MathText>{wrongState.hint?.trim() || "Проверь вычисления и попробуй ещё раз."}</MathText>
               </p>
 
               {solution ? (
@@ -620,7 +619,7 @@ export default function ProblemCard({
                     <IconBook className="h-3.5 w-3.5" />
                     Решение
                   </p>
-                  <p className="text-ink-soft">{solution.explanation}</p>
+                  <MathText className="text-ink-soft">{solution.explanation}</MathText>
                 </div>
               ) : (
                 wrongState.canRevealSolution && (
@@ -669,17 +668,17 @@ export default function ProblemCard({
                     краткая идея, и сверяться было не с чем. */}
                 <div className="relative mt-2 rounded-xl bg-white/80 p-3 text-ink">
                   <p className="mb-1 text-[12px] font-extrabold text-ink-soft">Эталонное решение</p>
-                  <p className="whitespace-pre-wrap text-[14px] leading-relaxed">{correctResult.correctAnswer}</p>
+                  <MathText>{correctResult.correctAnswer}</MathText>
                 </div>
                 {correctResult.explanation && (
                   <p className="relative mt-2 text-ink-soft">
                     <span className="font-extrabold text-pine-dark">Главное: </span>
-                    {correctResult.explanation}
+                    <MathText>{correctResult.explanation}</MathText>
                   </p>
                 )}
               </>
             ) : (
-              <p className="relative text-ink-soft">{correctResult.explanation}</p>
+              <MathText className="relative text-ink-soft">{correctResult.explanation}</MathText>
             )}
             {selfChecked && reviewOffer && <PaidReviewOffer attemptId={reviewOffer.attemptId} priceRub={reviewOffer.priceRub} />}
             {questsDone && (

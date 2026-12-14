@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { reviewAttemptAction } from "@/app/actions";
-import DiagramRenderer from "@/components/diagrams/DiagramRenderer";
+import MathText from "@/components/MathText";
+import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
 import { criteriaFor } from "@/lib/ege-criteria";
 import { defaultDecisionForScore, maxPointsForTask, scoreLabel } from "@/lib/ege-points";
 import { MAX_IMAGE_DATA_URL } from "@/lib/image-data";
@@ -886,7 +887,9 @@ function Work({
     }
   };
   useEffect(() => {
-    const down = (e: KeyboardEvent) => keyRef.current(e);
+    const down = (e: KeyboardEvent) => {
+      if (!document.querySelector(".diagram-modal[open]")) keyRef.current(e);
+    };
     const up = (e: KeyboardEvent) => {
       if (e.code === "Space") spaceDown.current = false;
     };
@@ -1392,7 +1395,7 @@ function Panel({
       <section>
         <button type="button" onClick={() => setCondOpen((o) => !o)} aria-expanded={condOpen} className="flex w-full items-start gap-2 text-left">
           {n && <span className="mt-0.5 shrink-0 rounded-pill bg-amber-light px-2 py-0.5 text-[11px] font-black text-amber-text">№{n}</span>}
-          <span className={`min-w-0 flex-1 font-semibold text-ink ${condOpen ? "whitespace-pre-wrap" : "line-clamp-2"}`}>{review.problem.text}</span>
+          <span className={`min-w-0 flex-1 text-ink ${condOpen ? "" : "line-clamp-2"}`}><MathText>{review.problem.text}</MathText></span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={`mt-0.5 shrink-0 text-ink-soft transition ${condOpen ? "rotate-180" : ""}`} aria-hidden><path d="m6 9 6 6 6-6" /></svg>
         </button>
         {condOpen && review.problem.photoId && (
@@ -1401,11 +1404,7 @@ function Panel({
             <img src={`/api/task-photo/${review.problem.photoId}`} alt="Условие — фото страницы" className="max-h-[50vh] w-full object-contain" />
           </a>
         )}
-        {condOpen && review.problem.diagram && (
-          <div className="mx-auto mt-2 max-w-[300px]">
-            <DiagramRenderer spec={review.problem.diagram} />
-          </div>
-        )}
+        {condOpen && review.problem.diagram && <ZoomDiagram spec={review.problem.diagram} />}
       </section>
 
       {review.hasImage && review.answer.trim() && (
@@ -1425,7 +1424,7 @@ function Panel({
           {solutionOpen ? "Скрыть эталон" : "Эталонное решение"}
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className={`transition ${solutionOpen ? "rotate-180" : ""}`} aria-hidden><path d="m6 9 6 6 6-6" /></svg>
         </button>
-        {solutionOpen && <p className="mt-2 whitespace-pre-wrap rounded-[12px] bg-pine-light/50 p-3 text-ink">{review.problem.solution}</p>}
+        {solutionOpen && <MathText className="mt-2 rounded-[12px] bg-pine-light/50 p-3 text-ink">{review.problem.solution}</MathText>}
       </section>
 
       <section>
@@ -1454,7 +1453,7 @@ function Panel({
                   >
                     {c.points}
                   </span>
-                  <span className="text-[13px] leading-snug text-ink">{c.text}</span>
+                  <MathText className="text-ink">{c.text}</MathText>
                 </button>
               );
             })}

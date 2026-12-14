@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import "./globals.css";
+import "katex/dist/katex.min.css";
+import "../mobile/src/math/math.css";
+import "../components/diagrams/diagram.css";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import SignupSource from "@/components/SignupSource";
 import Analytics from "@/components/Analytics";

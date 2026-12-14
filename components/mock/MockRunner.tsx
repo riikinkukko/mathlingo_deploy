@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PublicProblem } from "@/lib/types";
-import DiagramRenderer from "../diagrams/DiagramRenderer";
+import MathText from "@/components/MathText";
+import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
 import PhotoSlot from "./PhotoSlot";
 import { finishMockAction, saveMockProgressAction } from "@/app/actions-mock";
 import { blankAnswerProblem, formatDuration } from "@/lib/mock-exam";
@@ -51,6 +52,7 @@ export default function MockRunner({
   hasTeacher: boolean;
   resumed: boolean;
 }) {
+  const viewport = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(() => {
     // Продолжаем с первого задания без ответа.
     const i = items.findIndex((it) => !initialAnswers[it.problem.id] && !initialImages[it.problem.id]);
@@ -210,6 +212,7 @@ export default function MockRunner({
     (i: number) => {
       setIndex(Math.max(0, Math.min(items.length - 1, i)));
       setSheetOpen(false);
+      viewport.current?.scrollTo({ top: 0 });
       window.scrollTo({ top: 0 });
     },
     [items.length]
@@ -217,6 +220,7 @@ export default function MockRunner({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector(".diagram-modal[open]")) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
       if (e.key === "Escape") setSheetOpen(false);
@@ -292,9 +296,9 @@ export default function MockRunner({
   );
 
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="flex h-dvh flex-col bg-paper lg:block lg:h-auto lg:min-h-screen">
       {/* ---------- Шапка ---------- */}
-      <header className="sticky top-0 z-30 border-b border-line-soft bg-white/95 pt-[var(--app-sat)] backdrop-blur">
+      <header className="sticky top-0 z-30 shrink-0 border-b border-line-soft bg-white/95 pt-[var(--app-sat)] backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
           <a
             href="/student/mock"
@@ -344,7 +348,7 @@ export default function MockRunner({
         )}
       </header>
 
-      <div className="mx-auto flex max-w-6xl gap-6 px-3 pb-28 pt-4 sm:px-5 lg:pb-10">
+      <div ref={viewport} className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 items-start gap-6 overflow-y-auto px-3 py-4 sm:px-5 lg:items-stretch lg:overflow-visible lg:pb-10">
         {/* ---------- Задание ---------- */}
         <main className="min-w-0 flex-1">
           {resumedNote && (
@@ -382,15 +386,8 @@ export default function MockRunner({
               </button>
             </div>
 
-            {current.problem.diagram && (
-              <div className="mb-4 h-48 rounded-2xl border border-line-soft bg-paper p-2 sm:h-56">
-                <DiagramRenderer spec={current.problem.diagram} />
-              </div>
-            )}
-
-            <p className="mb-5 whitespace-pre-line text-[16px] font-semibold leading-relaxed text-ink" style={{ textWrap: "pretty" as never }}>
-              {current.problem.text}
-            </p>
+            <MathText className="mb-5 text-ink">{current.problem.text}</MathText>
+            {current.problem.diagram && <ZoomDiagram spec={current.problem.diagram} />}
 
             {current.short ? (
               <div>
@@ -515,7 +512,7 @@ export default function MockRunner({
       </div>
 
       {/* ---------- Нижняя панель (телефон) ---------- */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-line-soft bg-white px-3 pb-[max(10px,var(--app-sab))] pt-2 lg:hidden">
+      <nav className="z-30 flex shrink-0 items-center gap-2 border-t border-line-soft bg-white px-3 pb-[max(10px,var(--app-sab))] pt-2 lg:hidden">
         <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Предыдущее задание" className="h-12 w-12 shrink-0 rounded-2xl border-2 border-line text-lg font-black text-ink-soft disabled:opacity-30">
           ←
         </button>

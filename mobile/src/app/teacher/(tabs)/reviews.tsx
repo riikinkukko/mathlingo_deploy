@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { errorText } from "@/lib/api";
@@ -34,9 +35,7 @@ export default function TeacherReviews() {
             {r.problem.egeTaskNumber ? <Pill text={`№${r.problem.egeTaskNumber}`} bg={C.violetLight} color={C.violetText} /> : null}
             {r.fromMock ? <Pill text="пробник" bg={C.amberLight} color={C.amberText} /> : null}
           </Row>
-          <T size={13} color={C.inkSoft} numberOfLines={2}>
-            {r.problem.text}
-          </T>
+          <MathText passive size={15} color={C.inkSoft}>{r.problem.text}</MathText>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <T size={12} color={C.inkSoft}>
               {relDay(r.submittedAt)}, {timeLabel(r.submittedAt)}

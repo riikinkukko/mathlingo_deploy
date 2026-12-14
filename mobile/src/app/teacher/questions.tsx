@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { useState } from "react";
 import { Image, View, useWindowDimensions } from "react-native";
 import { authedImage, errorText } from "@/lib/api";
@@ -23,9 +24,7 @@ function QuestionCard({ q }: { q: TQuestion }) {
           {relDay(q.createdAt)}
         </T>
       </Row>
-      <T size={13} color={C.inkSoft} numberOfLines={4}>
-        {q.problemText}
-      </T>
+      <MathText size={16} color={C.inkSoft}>{q.problemText}</MathText>
       {q.studentAnswer ? (
         <T size={13}>
           Ответ ученика: <T w="black">{q.studentAnswer}</T>

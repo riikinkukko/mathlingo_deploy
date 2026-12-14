@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { useRef, useState } from "react";
 import { say } from "@/lib/alert";
 import { View, useWindowDimensions } from "react-native";
@@ -63,7 +64,7 @@ export default function ReviewOne() {
         <T w="extrabold" size={12} color={C.inkSoft}>
           УСЛОВИЕ
         </T>
-        <T>{r.problem.text}</T>
+        <MathText>{r.problem.text}</MathText>
         {r.problem.diagramSvg ? <Diagram svg={r.problem.diagramSvg} maxHeight={220} /> : null}
         {r.problem.photoPath ? <TaskPhoto path={r.problem.photoPath} height={240} /> : null}
       </Card>
@@ -104,7 +105,7 @@ export default function ReviewOne() {
           </T>
           <Button title={showSolution ? "Скрыть" : "Показать"} kind="ghost" small onPress={() => setShowSolution((v) => !v)} />
         </Row>
-        {showSolution ? <T size={14}>{r.problem.solution}</T> : null}
+        {showSolution ? <MathText>{r.problem.solution}</MathText> : null}
       </Card>
 
       {r.maxPoints ? (

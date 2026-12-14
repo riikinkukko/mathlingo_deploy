@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
 import StudentShell from "@/components/StudentShell";
@@ -47,7 +48,7 @@ export default async function StudentChecksPage(props: { searchParams: Promise<{
                     <p className="text-[12px] font-bold text-ink-soft">{c.skillTitle}</p>
                     <span className={`rounded-pill px-2.5 py-1 text-[11px] font-black ${st.cls}`}>{st.label}</span>
                   </div>
-                  <p className="mt-2 line-clamp-3 text-[14px] font-semibold text-ink">{c.problemText}</p>
+                  <MathText className="mt-2 text-ink">{c.problemText}</MathText>
                   {c.status === "done" && c.score !== null && (
                     <p className="mt-2 inline-flex rounded-pill bg-paper px-2.5 py-1 text-[12px] font-black text-ink">
                       {scoreLabel(c.score, c.maxScore)}

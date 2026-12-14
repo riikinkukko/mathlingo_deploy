@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import TemplateList from "./TemplateList";
 import { listTemplates } from "@/lib/templates";
 import { notFound } from "next/navigation";
@@ -252,8 +253,8 @@ export default async function NewHomeworkPage(
                                           value={p.id}
                                           className="mt-0.5 h-5 w-5 shrink-0 accent-pine"
                                         />
-                                        <span className="text-ink-soft">
-                                          <span className="text-ink">{p.text}</span>
+                                        <span className="min-w-0 flex-1 text-ink-soft">
+                                          <MathText className="text-ink">{p.text}</MathText>
                                           {p.egeTaskNumber && (
                                             <span className="ml-2 text-[11px] font-bold text-amber-dark">ЕГЭ №{p.egeTaskNumber}</span>
                                           )}

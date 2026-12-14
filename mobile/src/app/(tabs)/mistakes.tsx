@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import { useCallback, useState } from "react";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { enter } from "@/components/motion";
@@ -56,7 +57,7 @@ export default function MistakesScreen() {
           <Row style={{ alignItems: "flex-start" }}>
             <Icon name={m.resolved ? "Check" : "Close"} size={18} color={m.resolved ? C.pine : C.coral} />
             <View style={{ flex: 1, gap: 2 }}>
-              <T numberOfLines={isOpen ? undefined : 2}>{m.problem.text}</T>
+              {isOpen ? <MathText passive>{m.problem.text}</MathText> : <T numberOfLines={2}>{m.problem.text}</T>}
               <T size={12} color={C.inkSoft}>
                 {m.chapterTitle} · {m.skillTitle}
               </T>

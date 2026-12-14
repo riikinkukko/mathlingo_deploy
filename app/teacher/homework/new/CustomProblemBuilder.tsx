@@ -1,4 +1,5 @@
 "use client";
+import MathText from "@/components/MathText";
 
 import { useEffect, useRef, useState } from "react";
 import BookTasksBuilder from "./BookTasksBuilder";
@@ -60,7 +61,7 @@ export default function CustomProblemBuilder() {
           {added.map((p, i) => (
             <div key={i} className="card flex items-start justify-between gap-3 p-3 text-sm">
               <div className="min-w-0">
-                <p className="text-ink">{p.photoId ? "📷 " : ""}{p.text}</p>
+                <MathText className="text-ink">{(p.photoId ? "📷 " : "") + p.text}</MathText>
                 <p className="mt-0.5 text-[11px] text-ink-soft">
                   {p.answerType === "DETAILED" ? "Развёрнутый ответ" : `Ответ: ${p.correctAnswer}`}
                 </p>

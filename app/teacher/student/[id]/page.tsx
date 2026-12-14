@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import StudentLoginCard from "@/components/StudentLoginCard";
 import { displayLogin, isLoginOnlyEmail } from "@/lib/email";
 import SaveTemplateButton from "@/components/SaveTemplateButton";
@@ -353,7 +354,7 @@ export default async function StudentDetailPage(
                             {r.skillTitle} ·{" "}
                       {new Date(r.submittedAt).toLocaleDateString("ru-RU", { timeZone: "Europe/Moscow", day: "numeric", month: "short" })}
                           </p>
-                          <p className="truncate text-sm text-ink">{r.problemText}</p>
+                          <MathText className="text-ink">{r.problemText}</MathText>
                         </div>
                         {r.score !== null && (
                           <span className="shrink-0 rounded-pill bg-paper px-2.5 py-1 font-mono text-[12px] font-black text-ink" title={scoreLabel(r.score, r.maxScore)}>
@@ -535,7 +536,7 @@ export default async function StudentDetailPage(
                     {m.resolved ? " · в итоге решено верно" : " · пока не решено"}
                   </span>
                 </div>
-                <p className="text-sm text-ink">{m.problem.text}</p>
+                <MathText className="text-ink">{m.problem.text}</MathText>
                 <p className="mt-1 text-xs text-ink-soft">
                   Последний ответ ученика: <span className="font-mono">{m.lastWrongAnswer}</span>
                 </p>
