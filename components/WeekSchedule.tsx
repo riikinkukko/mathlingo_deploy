@@ -126,7 +126,9 @@ export default function WeekSchedule({
   // Закрыть карточку занятия по Esc.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setOpen(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
@@ -337,7 +339,7 @@ function LessonSheet({ item, day, onClose }: { item: WeekItem; day: WeekDay; onC
   return (
     <div className="fixed inset-0 z-[55] flex items-end justify-center lg:items-center" role="dialog" aria-label={item.title}>
       <button type="button" aria-label="Закрыть" onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <div className="relative w-full max-w-md rounded-t-[28px] bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] lg:rounded-[28px]">
+      <div className="relative max-h-[calc(100%-var(--app-sat))] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[28px] bg-white p-5 pb-[max(20px,var(--app-sab))] lg:rounded-[28px]">
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line lg:hidden" />
         <p className="text-[12px] font-extrabold uppercase tracking-wide text-ink-soft">{day.fullLabel}</p>
         <p className="mt-0.5 font-display text-[20px] font-black text-ink">

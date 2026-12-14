@@ -149,7 +149,9 @@ export default function UpcomingLessons({
                   </div>
                 )}
                 {!readOnly && !l.members && (
-                <div className="flex basis-full gap-2 lg:basis-auto lg:shrink-0">
+                <div className={`basis-full gap-2 lg:basis-auto lg:shrink-0 ${
+                  past ? "grid grid-cols-2 min-[420px]:flex" : "flex"
+                }`}>
                   <form action={setLessonStatusAction} className="flex-1 lg:flex-none">
                     <input type="hidden" name="lessonId" value={l.id} />
                     <input type="hidden" name="status" value="done" />

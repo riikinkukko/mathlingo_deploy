@@ -61,7 +61,7 @@ export default function RescheduleDialog({
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center lg:items-center" role="dialog" aria-label="Перенести занятие">
       <button type="button" aria-label="Закрыть" onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <form action={action} onSubmit={keepAction} className="relative w-full max-w-md space-y-3 rounded-t-[28px] bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] text-ink lg:rounded-[28px]">
+      <form action={action} onSubmit={keepAction} className="relative max-h-[calc(100%-var(--app-sat))] w-full max-w-md overflow-y-auto overscroll-contain space-y-3 rounded-t-[28px] bg-white p-5 pb-[max(20px,var(--app-sab))] text-ink lg:rounded-[28px]">
         <div className="mx-auto mb-1 h-1.5 w-10 rounded-full bg-line lg:hidden" />
         <p className="font-display text-[19px] font-black">Перенести занятие</p>
         {title && <p className="-mt-2 text-[13px] text-ink-soft">{title}</p>}
