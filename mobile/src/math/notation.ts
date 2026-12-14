@@ -39,7 +39,7 @@ const labels = new Set([
   "И","П","В","З","скорость","время","собств","теч","против",
   "катет","гипотенуза","внешний","внешн","внутр","вписанный","центральный",
   "дуга","хорда","полухорда","радиус","касательная","сторона","периметр",
-  "переплата","платёж","выигрыш","брак","путь","осн","бок","шара","конуса",
+  "переплата","платёж","выигрыш","брак","путь","осн","полн","бок","шара","конуса",
   "цилиндра","удава","здания","Кати","Насти","вместе","м","К","Вт",
 ]);
 const phrases = [
@@ -62,12 +62,13 @@ function labelAt(s: string, start: number) {
 
 function legacy(source: string, mixed = false) {
   if (source.length > 420) return null;
-  const raw = reviewed.get(source) ?? source;
+  // Recognise the standard double-angle identity before a subsequent equality.
+  const raw = (reviewed.get(source) ?? source).replace(/^sin2α=2tg α\/(?=\(1\+tg²α\)(?:=|$))/, "sin2α=2tg(α)/");
   let i = 0, meaningful = false;
   const mixedAllowed = mixed || relation(raw);
   // Three or more comma-separated integers denote a list, not a decimal.
   const entries = raw.slice(raw.lastIndexOf("=")+1).split(",");
-  const integerList = entries.length >= 3 && entries.every(v => v.length > 0 && [...v].every(digit));
+  const integerList = entries.length >= 3 && entries.every(v => /^[−-]?\d+$/.test(v));
   function space() { while (raw[i] === " ") i++; }
   function script(high: boolean) {
     const chars = high ? powers : indices;
@@ -163,7 +164,7 @@ function legacy(source: string, mixed = false) {
         const start = i++;
         if (c <= "Z") while (latin(raw[i]) && raw[i] <= "Z") i++;
         else if (latin(raw[i]) && latin(raw[i+1]) && !names.some(n=>raw.startsWith(n,i)) &&
-          !["abc","aku","xyz","bcd","acd","abd","aba"].includes(raw.slice(start,start+3))) fail();
+          !["abc","hab","aku","xyz","bcd","acd","abd","aba"].includes(raw.slice(start,start+3))) fail();
         out = raw.slice(start,i);
         if (c <= "Z" && raw.startsWith("max",i) && !latin(raw[i+3])) {
           out += "_{\\mathrm{max}}";
@@ -273,7 +274,7 @@ function legacy(source: string, mixed = false) {
         // "sin x/2" can also mean sin(x/2). A degree sign or
         // parentheses delimit the argument, as does a numeric log base
         // with a numeric argument in the legacy bank.
-        if (first !== "(" && raw[i-1] !== "°" && !raw.startsWith("minX(",start) &&
+        if (first !== "∠" && first !== "(" && raw[i-1] !== "°" && !raw.startsWith("minX(",start) &&
             !(raw.startsWith("log",start) && digit(first) && !spaced)) bareFunction = true;
       }
       if ((has("CSV",part) || part === "\\operatorname{min}X") && raw[i] === "(") {

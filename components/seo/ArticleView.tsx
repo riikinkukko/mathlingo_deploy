@@ -1,21 +1,23 @@
+import MathText from "@/components/MathText";
 import SeoShell, { SeoCta } from "@/components/seo/SeoShell";
 import { EGE_TASKS } from "@/lib/seo/ege-content";
 import { articleUrl, relatedArticles, SECTION_INFO, type Article, type Block } from "@/lib/seo/articles";
 
 const BASE = "https://planimetrika.online";
 
-function BlockView({ b }: { b: Block }) {
+function BlockView({ b, math }: { b: Block; math: boolean }) {
+  const render = (text: string) => math ? <MathText>{text}</MathText> : text;
   switch (b.t) {
     case "h2":
       return <h2 className="mb-3 mt-8 font-display text-[21px] font-black text-ink">{b.text}</h2>;
     case "p":
-      return <p className="my-3 text-[16px] leading-relaxed text-ink">{b.text}</p>;
+      return <p className="my-3 text-[16px] leading-relaxed text-ink">{render(b.text)}</p>;
     case "list": {
       const Tag = b.ordered ? "ol" : "ul";
       return (
         <Tag className={`my-3 space-y-2 pl-5 text-[16px] leading-relaxed text-ink ${b.ordered ? "list-decimal" : "list-disc"}`}>
           {b.items.map((x) => (
-            <li key={x}>{x}</li>
+            <li key={x}>{render(x)}</li>
           ))}
         </Tag>
       );
@@ -24,9 +26,9 @@ function BlockView({ b }: { b: Block }) {
       return (
         <dl className="my-3 divide-y divide-line-soft overflow-hidden rounded-2xl border border-line-soft bg-white">
           {b.items.map(([name, f]) => (
-            <div key={name + f} className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
-              <dt className="text-[14px] font-bold text-ink-soft">{name}</dt>
-              <dd className="break-words text-[17px] font-bold tracking-wide text-ink">{f}</dd>
+            <div key={name + f} className="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
+              <dt className="min-w-0 text-[14px] font-bold text-ink-soft">{render(name)}</dt>
+              <dd className="min-w-0 text-ink">{render(f)}</dd>
             </div>
           ))}
         </dl>
@@ -39,7 +41,7 @@ function BlockView({ b }: { b: Block }) {
               <tr>
                 {b.head.map((h, i) => (
                   <th key={i} className="px-3 py-2 font-extrabold text-ink">
-                    {h}
+                    {render(h)}
                   </th>
                 ))}
               </tr>
@@ -49,7 +51,7 @@ function BlockView({ b }: { b: Block }) {
                 <tr key={i}>
                   {r.map((c, j) => (
                     <td key={j} className={`px-3 py-2 ${j === 0 ? "font-bold text-ink" : "text-ink"}`}>
-                      {c}
+                      {render(c)}
                     </td>
                   ))}
                 </tr>
@@ -59,7 +61,7 @@ function BlockView({ b }: { b: Block }) {
         </div>
       );
     case "note":
-      return <p className="my-4 rounded-2xl border-l-4 border-pine bg-pine-light/50 px-4 py-3 text-[15px] leading-relaxed text-ink">{b.text}</p>;
+      return <p className="my-4 rounded-2xl border-l-4 border-pine bg-pine-light/50 px-4 py-3 text-[15px] leading-relaxed text-ink">{render(b.text)}</p>;
   }
 }
 
@@ -153,7 +155,7 @@ export default function ArticleView({ a }: { a: Article }) {
           </p>
         )}
         {a.blocks.map((b, i) => (
-          <BlockView key={i} b={b} />
+          <BlockView key={i} b={b} math={a.section === "formuly"} />
         ))}
         {a.faq && a.faq.length > 0 && (
           <section className="mt-8">
@@ -162,7 +164,7 @@ export default function ArticleView({ a }: { a: Article }) {
               {a.faq.map((f) => (
                 <details key={f.q} className="rounded-2xl border border-line-soft bg-white p-4">
                   <summary className="cursor-pointer font-extrabold text-ink">{f.q}</summary>
-                  <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{f.a}</p>
+                  <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{a.section === "formuly" ? <MathText>{f.a}</MathText> : f.a}</p>
                 </details>
               ))}
             </div>

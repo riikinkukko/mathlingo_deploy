@@ -31,12 +31,12 @@ import { mockRunnerPayload } from "../../lib/mobile/mock-payload";
 if (!process.env.MOCK_CATALOG_PATH) {
   const dir = mkdtempSync(join(tmpdir(), "mock-tests-"));
   const file = join(dir, "catalog.json");
-  const variants = Array.from({ length: 5 }, (_, i) => {
-    const id = "EQV2-0" + (i + 1);
+  const variants = Array.from({ length: 10 }, (_, i) => {
+    const id = "EQV2-" + String(i + 1).padStart(2, "0");
     const problems = referenceItems(true).map(({ n, reference }) => {
       const points = reference!.maxPoints;
       const parts = n === 19 ? "а) x б) y в) z" : [13, 14, 17].includes(n) ? "а) x б) y" : "";
-      const curve = n === 11 || (n === 8 && i !== 3);
+      const curve = n === 11 || (n === 8 && i !== 3 && i !== 7);
       return {
         id: id + "-" + String(n).padStart(2, "0"), n, level: "П", points,
         answerType: n <= 12 ? "NUMBER" : "DETAILED", text: id + "/" + n + " " + parts,
@@ -47,7 +47,7 @@ if (!process.env.MOCK_CATALOG_PATH) {
         ] } : undefined,
       };
     });
-    return { id, variant: i+1, revision: "1", maxPrimary: 32, minutes: 235, problems };
+    return { id, variant: i+1, revision: i === 5 ? "2" : "1", maxPrimary: 32, minutes: 235, problems };
   });
   writeFileSync(file, JSON.stringify({ format: 2027, shortThrough: 12, variantSet: "EQV2", variants }));
   process.env.MOCK_CATALOG_PATH = file;
@@ -56,11 +56,11 @@ if (!process.env.MOCK_CATALOG_PATH) {
 
 const source = readFileSync(process.env.MOCK_CATALOG_PATH, "utf8");
 
-test("EQV2: только целые редакции, уникальные условия, семейства, 9 графиков", () => {
-  assert.deepEqual(publishedMockNumbers(), [1,2,3,4,5]);
+test("EQV2: только целые редакции, уникальные условия, семейства, 18 графиков", () => {
+  assert.deepEqual(publishedMockNumbers(), [1,2,3,4,5,6,7,8,9,10]);
   const all = [...parseCatalog(source).values()].flat();
-  assert.equal(new Set(all.map(i => i.reference?.problem.text)).size, 95);
-  assert.equal(all.filter(i => i.reference?.problem.diagram).length, 9);
+  assert.equal(new Set(all.map(i => i.reference?.problem.text)).size, 190);
+  assert.equal(all.filter(i => i.reference?.problem.diagram).length, 18);
   for (const i of all) {
     assert.equal(maxPointsForTask(i.n, i.problemId), mockItemMax(i));
     assert.deepEqual(i.reference!.criteria.map(c => c.points), Array.from({length: mockItemMax(i)+1}, (_,j) => mockItemMax(i)-j));
@@ -77,6 +77,19 @@ test("EQV2: только целые редакции, уникальные ус�
   const conflict = JSON.parse(source);
   conflict.variants.push({ ...conflict.variants[0], revision: "2" });
   assert.throws(() => parseCatalog(JSON.stringify(conflict)));
+  const prior = JSON.parse(source);
+  prior.variants = prior.variants.slice(0, 5);
+  assert.deepEqual([...parseCatalog(JSON.stringify(prior)).values()].flat(), all.slice(0, 95));
+  for (const n of [6, 9]) {
+    const bad = JSON.parse(source);
+    bad.variants[n - 1].revision = n === 6 ? "1" : "2";
+    assert.throws(() => parseCatalog(JSON.stringify(bad)));
+  }
+  const missing = JSON.parse(source);
+  delete missing.variants[9].problems[10].diagram;
+  assert.throws(() => parseCatalog(JSON.stringify(missing)));
+  assert.equal(newMockItems(10, false)!.length, 12);
+  assert.equal(new Set(all.map(it => it.problemId)).size, 190);
   const edited = newMockItems(1, true)!;
   edited[0].reference!.problem.text = "changed";
   assert.notEqual(newMockItems(1, true)![0].reference!.problem.text, "changed");
@@ -187,7 +200,7 @@ test("история: существующий №13 остаётся кратк
 test("все варианты создают полный формат, повтор не перезаписывает историю", async () => {
   const teacher = await makeUser({ role: "TEACHER" });
   const user = await makeUser({ teacherId: teacher.id });
-  for (let variant = 1; variant <= 5; variant++) {
+  for (let variant = 1; variant <= 10; variant++) {
     const start = await startMock(user, variant, "full");
     assert.ok("id" in start);
     const attempt = (await getMockAttempt(start.id, user.id))!;
@@ -202,7 +215,7 @@ test("все варианты создают полный формат, повт
     const payload = await mockRunnerPayload(attempt, user);
     for (const item of payload.items) {
       const original = JSON.parse(source).variants.find((v: {variant:number}) => v.variant === variant).problems[item.n-1];
-      assert.equal(item.problem.id, original.id);
+      assert.equal(item.problem.id, variant === 6 ? original.id.replace("06-", "06-r2-") : original.id);
       assert.equal(attempt.items[item.n-1].reference!.problem.correctAnswer, original.correctAnswer);
       assert.equal(!!item.problem.diagramSvg, !!original.diagram);
       if (original.diagram) assert.match(item.problem.diagramSvg!, /<polyline/);
@@ -219,14 +232,15 @@ test("все варианты создают полный формат, повт
     }
     await finishMock(user, start.id);
   }
-  for (let n = 6; n <= 20; n++) assert.ok("error" in await startMock(user, n, "full"));
+  for (let n = 11; n <= 20; n++) assert.ok("error" in await startMock(user, n, "full"));
   const restart = await startMock(user, 2, "full");
   assert.ok("id" in restart);
   const resumed = await startMock(user, 2, "full");
   assert.deepEqual(resumed, { activeId: restart.id });
   const available = await (await list(await request(user, "?format=2027"))).json();
+  assert.deepEqual(available.variants.map((v: { variant: number }) => v.variant), publishedMockNumbers());
   assert.equal(available.variants[1].tries, 2);
-  assert.equal(available.history.length, 5);
+  assert.equal(available.history.length, 10);
   assert.deepEqual((await getMockAttempt(restart.id, user.id))?.answers, {});
 });
 
@@ -262,20 +276,25 @@ test("снятая с публикации редакция возобновля
   const saved = (await getMockAttempt(id, student.id))!;
   assert.equal(saved.primaryScore, 1);
   assert.deepEqual(saved.items, JSON.parse(JSON.stringify(items)));
-  assert.ok("error" in await startMock(student, 6, "full"));
+  const next = await startMock(student, 6, "full");
+  assert.ok("id" in next);
+  const fresh = (await getMockAttempt(next.id, student.id))!;
+  assert.equal(fresh.items[0].edition?.revision, "2");
+  assert.equal(fresh.items[0].problemId, "EQV2-06-r2-01");
+  assert.deepEqual((await getMockAttempt(id, student.id))?.items, saved.items);
 });
 
 test("EQV2: ошибка, скрытие, отмена, верная пересдача и очистка не удаляют историю", async () => {
   const { getMistakesForStudent } = await import("../../lib/queries");
   const { changeMistakeVisibility } = await import("../../lib/mistake-dismissals");
   const { getMistakePractice } = await import("../../lib/practice");
-  const student = await makeUser();
-  const first = newMockItems(1, true)![0];
+  const student = await makeUser({ plan: "pro" });
+  const first = newMockItems(6, true)![0];
   const problemId = first.problemId;
   const key = first.reference!.problem.correctAnswer;
   const visible = () => getMistakesForStudent(student.id, true);
   async function run(answer: string) {
-    const started = await startMock(student, 1, "full");
+    const started = await startMock(student, 6, "full");
     assert.ok("id" in started);
     await saveMockProgress(student, started.id, { answers: { [problemId]: answer } });
     await finishMock(student, started.id);

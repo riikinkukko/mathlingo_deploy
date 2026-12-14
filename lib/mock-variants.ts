@@ -33,22 +33,26 @@ function plot(d: ExamPlotSpec, id: string): ExamPlotSpec {
 export function parseCatalog(json: string) {
   const data = JSON.parse(json);
   check(data?.format === 2027 && data.variantSet === "EQV2" && data.shortThrough === 12
-    && Array.isArray(data.variants) && data.variants.length > 0, "формат");
+    && Array.isArray(data.variants) && [5, 10].includes(data.variants.length), "формат");
   const catalog = new Map<number, MockAttemptItem[]>();
   const texts = new Set<string>();
   const families = new Set<string>();
   for (const v of data.variants) {
     const number = v.variant;
     const id = "EQV2-" + pad(number);
-    check(Number.isInteger(number) && number >= 1 && number <= 20 && !catalog.has(number)
-      && v.id === id && v.revision === "1" && v.minutes === 235 && v.maxPrimary === 32
+    check(Number.isInteger(number) && number === catalog.size + 1
+      && v.id === id && v.revision === (number === 6 ? "2" : "1") && v.minutes === 235 && v.maxPrimary === 32
       && Array.isArray(v.problems) && v.problems.length === 19, id);
     const items: MockAttemptItem[] = [];
     for (const p of v.problems) {
       const n = items.length + 1;
-      const problemId = id + "-" + pad(n);
+      // The draft of 06 may have used its original IDs in mistake records.
+      const sourceId = id + "-" + pad(n);
+      const problemId = number === 6 ? id + "-r2-" + pad(n) : sourceId;
+      const needsPlot = n === 11 || (n === 8 && number !== 4 && number !== 8);
+      check((p.diagram != null) === needsPlot, problemId);
       const points = referenceMaxPoints(problemId);
-      check(points && p.id === problemId && p.n === n && p.points === points
+      check(points && p.id === sourceId && p.n === n && p.points === points
         && ["Б", "П", "В"].includes(p.level) && nonempty(p.text) && nonempty(p.correctAnswer)
         && nonempty(p.explanation) && nonempty(p.editorial?.family), problemId);
       const text = normalized(p.text);

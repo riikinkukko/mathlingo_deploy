@@ -47,7 +47,7 @@ function List({ items, mark }: { items: string[]; mark: string }) {
           <span aria-hidden className="shrink-0">
             {mark}
           </span>
-          <span>{x}</span>
+          <MathText className="min-w-0">{x}</MathText>
         </li>
       ))}
     </ul>
@@ -94,7 +94,7 @@ export default async function EgeTaskPage(props: { params: Promise<{ slug: strin
           {part === 1 ? " · краткий ответ" : " · развёрнутое решение"}
         </p>
         <h1 className="mt-1 font-display text-[28px] font-black leading-tight text-ink sm:text-[36px]">{t.h1}</h1>
-        <p className="mt-3 text-[16px] leading-relaxed text-ink-soft">{t.intro}</p>
+        <p className="mt-3 text-[16px] leading-relaxed text-ink-soft"><MathText>{t.intro}</MathText></p>
         {stats && stats.problems > 0 && (
           <p className="mt-3 inline-flex rounded-pill bg-pine-light px-3 py-1.5 text-[13px] font-extrabold text-pine-dark">
             В Планиметрике {stats.problems} {pluralRu(stats.problems, ["задача", "задачи", "задач"])} этого номера с проверкой и разбором
@@ -191,7 +191,7 @@ export default async function EgeTaskPage(props: { params: Promise<{ slug: strin
             {t.faq.map((f) => (
               <div key={f.q} className="rounded-2xl border border-line-soft bg-white p-4">
                 <h3 className="font-extrabold text-ink">{f.q}</h3>
-                <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">{f.a}</p>
+                <p className="mt-1 text-[15px] leading-relaxed text-ink-soft"><MathText>{f.a}</MathText></p>
               </div>
             ))}
           </div>

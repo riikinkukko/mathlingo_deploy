@@ -33,7 +33,7 @@ export const FORMULY: Article[] = [
         t: "formulas",
         items: [
           ["Основное тождество", "sin²α + cos²α = 1"],
-          ["Тангенс и котангенс", "tg α = sin α / cos α,  ctg α = cos α / sin α"],
+          ["Тангенс и котангенс", "$\\operatorname{tg}\\alpha=\\dfrac{\\sin\\alpha}{\\cos\\alpha}$,  $\\operatorname{ctg}\\alpha=\\dfrac{\\cos\\alpha}{\\sin\\alpha}$"],
           ["Произведение", "tg α · ctg α = 1"],
           ["Через косинус", "1 + tg²α = 1 / cos²α"],
           ["Через синус", "1 + ctg²α = 1 / sin²α"],
@@ -45,7 +45,7 @@ export const FORMULY: Article[] = [
         items: [
           ["Синус двойного угла", "sin 2α = 2 sin α cos α"],
           ["Косинус двойного угла", "cos 2α = cos²α − sin²α = 2cos²α − 1 = 1 − 2sin²α"],
-          ["Тангенс двойного угла", "tg 2α = 2 tg α / (1 − tg²α)"],
+          ["Тангенс двойного угла", "$\\operatorname{tg}2\\alpha=\\dfrac{2\\operatorname{tg}\\alpha}{1-\\operatorname{tg}^2\\alpha}$"],
           ["Понижение степени", "sin²α = (1 − cos 2α) / 2,  cos²α = (1 + cos 2α) / 2"],
         ],
       },
@@ -87,9 +87,9 @@ export const FORMULY: Article[] = [
           ["cos x = a, |a| ≤ 1", "x = ± arccos a + 2πn, n ∈ Z"],
           ["tg x = a", "x = arctg a + πn, n ∈ Z"],
           ["sin x = 0", "x = πn"],
-          ["sin x = 1  /  sin x = −1", "x = π/2 + 2πn  /  x = −π/2 + 2πn"],
+          ["sin x = 1;  sin x = −1", "x = π/2 + 2πn;  x = −π/2 + 2πn"],
           ["cos x = 0", "x = π/2 + πn"],
-          ["cos x = 1  /  cos x = −1", "x = 2πn  /  x = π + 2πn"],
+          ["cos x = 1;  cos x = −1", "x = 2πn;  x = π + 2πn"],
         ],
       },
       {
@@ -163,7 +163,7 @@ export const FORMULY: Article[] = [
           ["Логарифм частного", "log_a(b/c) = log_a b − log_a c"],
           ["Степень аргумента", "log_a bᵖ = p · log_a b"],
           ["Степень основания", "log_(aᵏ) b = (1/k) · log_a b"],
-          ["Переход к новому основанию", "log_a b = log_c b / log_c a"],
+          ["Переход к новому основанию", "$\\log_a b = \\dfrac{\\log_c b}{\\log_c a}$"],
           ["Перестановка", "log_a b = 1 / log_b a"],
         ],
       },

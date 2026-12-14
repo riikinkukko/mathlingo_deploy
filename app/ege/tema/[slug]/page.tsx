@@ -1,3 +1,4 @@
+import MathText from "@/components/MathText";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SeoShell, { SeoCta } from "@/components/seo/SeoShell";
@@ -40,7 +41,7 @@ export default async function EgeTopicPage(props: { params: Promise<{ slug: stri
   return (
     <SeoShell crumbs={[{ href: "/ege", label: "Задания ЕГЭ" }, { label: t.topicTitle }]}>
       <h1 className="font-display text-[28px] font-black leading-tight text-ink sm:text-[36px]">{t.h1}</h1>
-      <p className="mt-3 text-[16px] leading-relaxed text-ink-soft">{t.intro}</p>
+      <p className="mt-3 text-[16px] leading-relaxed text-ink-soft"><MathText>{t.intro}</MathText></p>
       {stats && stats.problems > 0 && (
         <p className="mt-3 inline-flex rounded-pill bg-pine-light px-3 py-1.5 text-[13px] font-extrabold text-pine-dark">
           {stats.problems} {pluralRu(stats.problems, ["задача", "задачи", "задач"])} с проверкой и разбором ·{" "}
@@ -54,7 +55,7 @@ export default async function EgeTopicPage(props: { params: Promise<{ slug: stri
           {t.keyIdeas.map((x) => (
             <li key={x} className="flex gap-2.5 text-[15px] leading-relaxed text-ink">
               <span aria-hidden>📌</span>
-              <span>{x}</span>
+              <MathText className="min-w-0">{x}</MathText>
             </li>
           ))}
         </ul>

@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import MathText from "../../components/MathText";
 import { mathParts } from "../../mobile/src/math/notation";
+import { articlesIn } from "../../lib/seo/articles";
 import { reviewed } from "../../mobile/src/math/legacy-identities";
 import { diagramSvg } from "../../lib/mobile/diagram-svg";
 
@@ -111,4 +112,27 @@ test("lesson, theory and review examples preserve source and render in full", ()
   assert.equal(mathParts("В ответ запишите результат пункта в).").some(p => p.part), false);
   assert.equal(mathParts("a→·b→")[0].tex, "\\vec{a}\\cdot \\vec{b}");
   assert.equal(mathParts("p₁^a₁")[0].tex, "p_{1}^{a_{1}}");
+});
+
+test("formula cards use valid KaTeX, with stacked base changes and real subscripts", () => {
+  for (const article of articlesIn("formuly")) {
+    for (const block of article.blocks) {
+      if (block.t !== "formulas") continue;
+      for (const [label, formula] of block.items) {
+        const markup = html(formula);
+        assert.match(markup, /class="katex"/, label);
+        for (const token of mathParts(formula)) {
+          if (token.tex) assert.match(html(token.raw), /class="katex"/, label);
+          else assert.doesNotMatch(token.raw, /[=√^_]|log|sin|cos/, label);
+        }
+        if (label === "Переход к новому основанию") {
+          assert.match(markup, /<mfrac>/);
+          assert.equal(markup.match(/<msub>/g)?.length, 3);
+        }
+      }
+    }
+  }
+  assert.match(html("sin∠ABC/sin∠BAC"), /<mfrac>/);
+  assert.match(html("n=−4,0,4"), /class="katex"/);
+  assert.deepEqual(mathParts("sin x/2"), [{ raw: "sin x/2" }]);
 });
