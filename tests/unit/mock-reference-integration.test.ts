@@ -31,7 +31,7 @@ import { mockRunnerPayload } from "../../lib/mobile/mock-payload";
 if (!process.env.MOCK_CATALOG_PATH) {
   const dir = mkdtempSync(join(tmpdir(), "mock-tests-"));
   const file = join(dir, "catalog.json");
-  const variants = Array.from({ length: 10 }, (_, i) => {
+  const variants = Array.from({ length: 20 }, (_, i) => {
     const id = "EQV2-" + String(i + 1).padStart(2, "0");
     const problems = referenceItems(true).map(({ n, reference }) => {
       const points = reference!.maxPoints;
@@ -55,12 +55,23 @@ if (!process.env.MOCK_CATALOG_PATH) {
 }
 
 const source = readFileSync(process.env.MOCK_CATALOG_PATH, "utf8");
+const count = JSON.parse(source).variants.length as number;
 
-test("EQV2: только целые редакции, уникальные условия, семейства, 18 графиков", () => {
-  assert.deepEqual(publishedMockNumbers(), [1,2,3,4,5,6,7,8,9,10]);
+test("EQV2: полные редакции, уникальные условия, семейства и графики", () => {
+  assert.deepEqual(publishedMockNumbers(), Array.from({ length: count }, (_, i) => i + 1));
   const all = [...parseCatalog(source).values()].flat();
-  assert.equal(new Set(all.map(i => i.reference?.problem.text)).size, 190);
-  assert.equal(all.filter(i => i.reference?.problem.diagram).length, 18);
+  assert.equal(new Set(all.map(i => i.reference?.problem.text)).size, count * 19);
+  for (const [size, plots] of [[5, 9], [10, 18], [15, 28], [20, 38]]) {
+    if (size > count) continue;
+    const prior = JSON.parse(source);
+    prior.variants = prior.variants.slice(0, size);
+    const items = [...parseCatalog(JSON.stringify(prior)).values()].flat();
+    assert.deepEqual(items, all.slice(0, size * 19));
+    assert.equal(items.filter(i => i.reference?.problem.diagram).length, plots);
+    assert.equal(items.filter(i => i.reference?.problem.answerType === "DETAILED").length, size * 7);
+    prior.variants.pop();
+    assert.throws(() => parseCatalog(JSON.stringify(prior)));
+  }
   for (const i of all) {
     assert.equal(maxPointsForTask(i.n, i.problemId), mockItemMax(i));
     assert.deepEqual(i.reference!.criteria.map(c => c.points), Array.from({length: mockItemMax(i)+1}, (_,j) => mockItemMax(i)-j));
@@ -77,9 +88,6 @@ test("EQV2: только целые редакции, уникальные ус�
   const conflict = JSON.parse(source);
   conflict.variants.push({ ...conflict.variants[0], revision: "2" });
   assert.throws(() => parseCatalog(JSON.stringify(conflict)));
-  const prior = JSON.parse(source);
-  prior.variants = prior.variants.slice(0, 5);
-  assert.deepEqual([...parseCatalog(JSON.stringify(prior)).values()].flat(), all.slice(0, 95));
   for (const n of [6, 9]) {
     const bad = JSON.parse(source);
     bad.variants[n - 1].revision = n === 6 ? "1" : "2";
@@ -88,8 +96,8 @@ test("EQV2: только целые редакции, уникальные ус�
   const missing = JSON.parse(source);
   delete missing.variants[9].problems[10].diagram;
   assert.throws(() => parseCatalog(JSON.stringify(missing)));
-  assert.equal(newMockItems(10, false)!.length, 12);
-  assert.equal(new Set(all.map(it => it.problemId)).size, 190);
+  assert.equal(newMockItems(count, false)!.length, 12);
+  assert.equal(new Set(all.map(it => it.problemId)).size, count * 19);
   const edited = newMockItems(1, true)!;
   edited[0].reference!.problem.text = "changed";
   assert.notEqual(newMockItems(1, true)![0].reference!.problem.text, "changed");
@@ -200,7 +208,8 @@ test("история: существующий №13 остаётся кратк
 test("все варианты создают полный формат, повтор не перезаписывает историю", async () => {
   const teacher = await makeUser({ role: "TEACHER" });
   const user = await makeUser({ teacherId: teacher.id });
-  for (let variant = 1; variant <= 10; variant++) {
+  const variants = JSON.parse(source).variants;
+  for (let variant = 1; variant <= count; variant++) {
     const start = await startMock(user, variant, "full");
     assert.ok("id" in start);
     const attempt = (await getMockAttempt(start.id, user.id))!;
@@ -214,7 +223,7 @@ test("все варианты создают полный формат, повт
     assert.deepEqual(attempt.items, newMockItems(variant, true));
     const payload = await mockRunnerPayload(attempt, user);
     for (const item of payload.items) {
-      const original = JSON.parse(source).variants.find((v: {variant:number}) => v.variant === variant).problems[item.n-1];
+      const original = variants[variant - 1].problems[item.n - 1];
       assert.equal(item.problem.id, variant === 6 ? original.id.replace("06-", "06-r2-") : original.id);
       assert.equal(attempt.items[item.n-1].reference!.problem.correctAnswer, original.correctAnswer);
       assert.equal(!!item.problem.diagramSvg, !!original.diagram);
@@ -232,7 +241,7 @@ test("все варианты создают полный формат, повт
     }
     await finishMock(user, start.id);
   }
-  for (let n = 11; n <= 20; n++) assert.ok("error" in await startMock(user, n, "full"));
+  for (let n = count + 1; n <= 21; n++) assert.ok("error" in await startMock(user, n, "full"));
   const restart = await startMock(user, 2, "full");
   assert.ok("id" in restart);
   const resumed = await startMock(user, 2, "full");
@@ -240,7 +249,7 @@ test("все варианты создают полный формат, повт
   const available = await (await list(await request(user, "?format=2027"))).json();
   assert.deepEqual(available.variants.map((v: { variant: number }) => v.variant), publishedMockNumbers());
   assert.equal(available.variants[1].tries, 2);
-  assert.equal(available.history.length, 10);
+  assert.equal(available.history.length, count);
   assert.deepEqual((await getMockAttempt(restart.id, user.id))?.answers, {});
 });
 

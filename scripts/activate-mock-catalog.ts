@@ -1,14 +1,13 @@
 // Server-only CLI. Read the candidate on stdin, never via a route or an argument.
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { linkSync, lstatSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { config } from "dotenv";
 import { Client } from "pg";
 import { parseCatalog } from "../lib/mock-variants";
+import { approvedCatalog } from "./mock-catalog-releases";
 
 config({ path: ".env.local", quiet: true });
-const hash = (data: Buffer) => createHash("sha256").update(data).digest("hex");
-const incoming = "5cbe5b9fa8690f5e7aa2403ddb5a92bd58124ff47a7c6423e3c43420a0ec99b5";
 const dry = process.argv.includes("--check");
 const pm = (action: string) => execFileSync("pm2", [action, "planimetrika"], { stdio: "ignore", timeout: 60000 });
 
@@ -19,15 +18,15 @@ async function main() {
   if (!lstatSync(file).isFile()) throw Error("Требуется обычный файл каталога");
   const input = readFileSync(0);
   const bytes = process.argv.includes("--base64") ? Buffer.from(input.toString("utf8").trim(), "base64") : input;
-  if (hash(bytes) !== incoming) throw Error("Контрольная сумма SHA-256 нового файла не совпала");
+  const incoming = approvedCatalog(bytes, true);
   const before = readFileSync(file);
-  if (hash(before) === incoming) { console.log("EQV2 01–10 уже установлен"); return; }
-  const old = JSON.parse(before.toString("utf8"));
+  const old = approvedCatalog(before);
   const catalog = parseCatalog(bytes.toString("utf8"));
-  const prefix = JSON.parse(bytes.toString("utf8"));
-  prefix.variants = prefix.variants.slice(0, 5);
-  if (JSON.stringify(old) !== JSON.stringify(prefix)) throw Error("Варианты 01–05 отличаются от опубликованных");
-  const ids = [...catalog.values()].slice(5).flatMap(items => items.map(i => i.problemId));
+  if (incoming.count < old.count) throw Error("Нельзя уменьшить опубликованный каталог");
+  const prefix = { ...incoming.data, variants: incoming.data.variants.slice(0, old.count) };
+  if (JSON.stringify(old.data) !== JSON.stringify(prefix)) throw Error("Опубликованные варианты изменены");
+  if (incoming.count === old.count) { console.log(`EQV2 01–${old.count} уже установлен`); return; }
+  const ids = [...catalog.values()].slice(old.count).flatMap(items => items.map(i => i.problemId));
   const client = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 10000 });
   await client.connect();
   try {
@@ -40,17 +39,17 @@ async function main() {
         EXISTS (SELECT 1 FROM mock_attempts m, jsonb_array_elements(m.items) item
           WHERE item->>'problemId' LIKE 'EQV2-06-__') AS draft`, [ids]);
     if (rows[0].conflict) throw Error("Новые идентификаторы уже встречались в БД. Установка остановлена");
-    if (rows[0].draft) console.log("Найден черновик 06. Для редакции 2 выделены отдельные ID");
+    if (old.count === 5 && rows[0].draft) console.log("Найден черновик 06. Для редакции 2 выделены отдельные ID");
     await client.query("COMMIT");
   } finally { await client.end(); }
-  if (dry) { console.log("Проверено 10 вариантов, конфликтов нет"); return; }
+  if (dry) { console.log(`Проверено ${incoming.count} вариантов, конфликтов нет`); return; }
   pm("describe");
   const suffix = randomUUID();
   const backup = file + ".backup-" + suffix;
   const temp = file + ".tmp-" + suffix;
   writeFileSync(temp, bytes, { flag: "wx", mode: 0o400 });
   try {
-    if (hash(readFileSync(file)) !== hash(before)) throw Error("Исходный каталог изменён");
+    if (!readFileSync(file).equals(before)) throw Error("Исходный каталог изменён");
     linkSync(file, backup);
     renameSync(temp, file);
   } catch (error) {
@@ -68,7 +67,7 @@ async function main() {
     pm("restart");
     throw Error("Установка отменена, восстановлен исходный файл");
   }
-  console.log("Установлен EQV2 01–10. Приложение перезапущено");
+  console.log(`Установлен EQV2 01–${incoming.count}. Приложение перезапущено`);
 }
 
 main().catch(e => {

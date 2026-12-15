@@ -33,7 +33,7 @@ function plot(d: ExamPlotSpec, id: string): ExamPlotSpec {
 export function parseCatalog(json: string) {
   const data = JSON.parse(json);
   check(data?.format === 2027 && data.variantSet === "EQV2" && data.shortThrough === 12
-    && Array.isArray(data.variants) && [5, 10].includes(data.variants.length), "формат");
+    && Array.isArray(data.variants) && [5, 10, 15, 20].includes(data.variants.length), "формат");
   const catalog = new Map<number, MockAttemptItem[]>();
   const texts = new Set<string>();
   const families = new Set<string>();
