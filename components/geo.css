@@ -1,0 +1,32 @@
+/* У тёмных панелей и самого Гео почти одинаковый зелёный. */
+:where(.bg-pine-dark, .bg-pine-darker) .geo-art {
+  border-radius: 50%;
+  background: #e1f6ea;
+}
+@media (prefers-color-scheme: dark) {
+  .geo-art { border-radius: 50%; background: #e1f6ea; }
+}
+
+@keyframes geo-appear { from { opacity: 0; transform: scale(.94); } }
+@keyframes geo-bob { 50% { transform: translateY(-3px) scale(1.015); } }
+@keyframes geo-eyes { 0%, 88%, 94%, 100% { transform: scaleY(1); } 91% { transform: scaleY(.15); } }
+@keyframes geo-wave { 25% { transform: rotate(-9deg); } 75% { transform: rotate(7deg); } }
+@keyframes geo-sparkles { 45% { opacity: .55; } }
+@keyframes geo-look { 50% { transform: translate(1.5px, -1px); } }
+@keyframes geo-sigh { 50% { transform: translateY(2px); } }
+@keyframes geo-cheer { 40% { transform: translateY(-3px); } }
+@keyframes geo-point { 50% { transform: translateX(2px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .geo-art { animation: geo-appear 220ms ease-out; }
+  .geo-float .geo-body { transform-origin: 60px 75px; animation: geo-bob 2.8s ease-in-out infinite; }
+  .geo-blink { transform-box: fill-box; transform-origin: center; animation: geo-eyes 5s linear infinite; }
+  .geo-wave { transform-box: fill-box; transform-origin: left bottom; animation: geo-wave 440ms ease-in-out 2; }
+  .geo-accent { animation: geo-sparkles 580ms ease-in-out 2; }
+  .geo-art[data-mood="thinking"] .geo-gaze { animation: geo-look 1.4s ease-in-out 2; }
+  .geo-art[data-mood="worried"] .geo-gaze { animation: geo-sigh 950ms ease-in-out 2; }
+  .geo-art[data-mood="sleepy"] .geo-accent { animation: geo-sigh 1.4s ease-in-out 2; }
+  .geo-art[data-mood="celebrating"] .geo-arms,
+  .geo-art[data-mood="surprised"] .geo-arms { animation: geo-cheer 520ms ease-in-out 2; }
+  .geo-art[data-mood="hint"] .geo-arms { animation: geo-point 700ms ease-in-out 2; }
+}

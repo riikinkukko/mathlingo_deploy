@@ -92,7 +92,7 @@ eas submit -p ios
 
 ## Иконки и маскот
 
-`src/assets/svg.ts` генерируется из веб-компонентов (`components/icons.tsx`, `components/Mascot.tsx`):
+`src/assets/svg.ts` генерируется из веб-компонентов (`components/icons.tsx`, `components/geo-art.ts`):
 
 ```bash
 npx tsx --tsconfig tsconfig.tsx-test.json scripts/gen-mobile-assets.ts   # из корня репозитория

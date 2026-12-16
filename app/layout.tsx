@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import "./globals.css";
+import "../components/geo.css";
 import "katex/dist/katex.min.css";
 import "../mobile/src/math/math.css";
 import "../components/diagrams/diagram.css";
