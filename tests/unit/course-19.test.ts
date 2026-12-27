@@ -103,7 +103,7 @@ test("Мобильная практика → решение → проверк�
     );
   }
   const row = (await getExamMapForStudent(u.id))[13];
-  assert.deepEqual(row, { n: 14, total: 2, solved: 1, models: 1 });
+  assert.deepEqual(row, { n: 14, total: 2, solved: 1, models: 1, status: "progress" });
   assert.equal((await (await get(14)).json()).solved, 1);
 });
 

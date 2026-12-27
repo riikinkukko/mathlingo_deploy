@@ -1,5 +1,13 @@
 /** Форматы ответов API /api/m/* (см. app/api/m на сервере). */
 
+export interface ExamMapRow {
+  n: number;
+  total: number;
+  solved: number;
+  models: number;
+  status?: "soon" | "todo" | "progress" | "intro" | "mastered";
+}
+
 export type Role = "STUDENT" | "TEACHER" | "PARENT";
 
 export interface UserSummary {

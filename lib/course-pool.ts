@@ -48,11 +48,24 @@ export async function coursePool(studentId: string, n?: number, training = false
   });
 }
 
+// Для №16–19 редакция подтвердила только вводные модели. Снимаем ограничение
+// после отдельной проверки разнообразия задач, а не при росте размера банка.
+const introductoryNumbers = new Set([16, 17, 18, 19]);
+
+export function examStatus(n: number, total: number, solved: number, models: number) {
+  if (!total) return "soon";
+  if (!solved) return "todo";
+  if (introductoryNumbers.has(n)) return solved === total ? "intro" : "progress";
+  return models >= 2 && solved >= Math.min(5, total) ? "mastered" : "progress";
+}
+
 export async function getExamMapForStudent(studentId: string) {
   const rows = await coursePool(studentId);
   return COURSE_POINTS.map((_, i) => {
     const group = rows.filter((r) => r.n === i + 1);
     const done = group.filter((r) => r.solved);
-    return { n: i + 1, total: group.length, solved: done.length, models: new Set(done.map((r) => r.model)).size };
+    const models = new Set(done.map((r) => r.model)).size;
+    const status = examStatus(i + 1, group.length, done.length, models);
+    return { n: i + 1, total: group.length, solved: done.length, models, status } as const;
   });
 }

@@ -1,11 +1,11 @@
 import { EXAM_TASK_COUNT as EXAM_TASKS } from "@/lib/course";
-const MASTERED_MIN = 5;
+import type { getExamMapForStudent } from "@/lib/course-pool";
 
 export default function ExamMap({
   rows,
   practice = true,
 }: {
-  rows: { n: number; total: number; solved: number; models: number }[];
+  rows: Awaited<ReturnType<typeof getExamMapForStudent>>;
   /** Клетки — ссылки на тренировку номера (у ученика); у родителя/репетитора — нет. */
   practice?: boolean;
 }) {
@@ -13,23 +13,18 @@ export default function ExamMap({
   const cells = Array.from({ length: EXAM_TASKS }, (_, i) => {
     const n = i + 1;
     const r = byN.get(n);
-    const status: "mastered" | "progress" | "todo" | "soon" = !r?.total
-      ? "soon"
-      : r.models >= 2 && r.solved >= Math.min(MASTERED_MIN, r.total)
-        ? "mastered"
-        : r.solved > 0
-          ? "progress"
-          : "todo";
+    const status = r?.status ?? "soon";
     return { n, status, r };
   });
   const mastered = cells.filter((c) => c.status === "mastered").length;
   const cls = {
     mastered: "bg-pine-dark text-white",
+    intro: "bg-amber-100 text-amber-900",
     progress: "bg-pine-mint text-pine-darker",
     todo: "bg-grid text-ink-soft",
     soon: "border-[1.5px] border-dashed border-line bg-white text-ink-soft/70",
   } as const;
-  const label = { mastered: "освоено", progress: "в процессе", todo: "не начато", soon: "скоро в приложении" } as const;
+  const label = { intro: "стартовый набор решён", mastered: "освоено", progress: "в процессе", todo: "не начато", soon: "скоро в приложении" } as const;
 
   return (
     <section className="rounded-[20px] border border-line-soft bg-white p-4">
@@ -47,14 +42,14 @@ export default function ExamMap({
             <li key={c.n}>
               {/* Клетка ведёт в тренировку этого номера (app/student/practice/[n]). */}
               {c.status === "soon" || !practice ? (
-                <span title={tip} aria-label={`Задание ${c.n}: ${label[c.status]}`} className={box}>
+                <span title={tip} aria-label={tip} className={box}>
                   {c.n}
                 </span>
               ) : (
                 <a
                   href={`/student/practice/${c.n}`}
                   title={`${tip} — нажми, чтобы потренироваться`}
-                  aria-label={`Задание ${c.n}: ${label[c.status]}. Тренировка`}
+                  aria-label={`${tip}. Тренировка`}
                   className={`${box} transition hover:ring-2 hover:ring-pine active:scale-95`}
                 >
                   {c.n}
@@ -64,9 +59,12 @@ export default function ExamMap({
           );
         })}
       </ul>
-      {practice && <p className="mt-2 text-[12px] font-semibold text-ink-soft">Выбери номер для тренировки. Для освоения нужны две разные модели. Во второй части учитываются решения, зачтённые проверяющим.</p>}
+      <p className="mt-2 text-[12px] font-semibold text-ink-soft">
+        {practice && "Выбери номер для тренировки. "}По №16–19 пока есть только стартовые задачи. Их решений недостаточно для оценки освоения.
+        Во второй части учитываются решения, зачтённые проверяющим.
+      </p>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-bold text-ink-soft">
-        {(["mastered", "progress", "todo", "soon"] as const).map((k) => (
+        {(["mastered", "intro", "progress", "todo", "soon"] as const).map((k) => (
           <span key={k} className="flex items-center gap-1.5">
             <span className={`h-3 w-3 rounded-[4px] ${cls[k]}`} />
             {label[k]}

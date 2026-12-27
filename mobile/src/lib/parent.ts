@@ -1,3 +1,4 @@
+import type { ExamMapRow } from "./types";
 /** Кабинет родителя в приложении: /api/m/parent. */
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
@@ -19,7 +20,7 @@ export interface PHome {
 }
 
 export interface PChild {
-  examMap?: {n:number;total:number;solved:number;models:number}[];
+  examMap?: ExamMapRow[];
   child: { id: string; name: string; targetScore: number | null };
   teacher: { name: string } | null;
   stats: { solved: number; accuracy: number; activeDays7: number };

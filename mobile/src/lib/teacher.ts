@@ -1,3 +1,4 @@
+import type { ExamMapRow } from "./types";
 /**
  * Кабинет репетитора в приложении: данные экранов (/api/m/teacher/data) и
  * действия (/api/m/teacher/action — те же, что на сайте).
@@ -102,7 +103,7 @@ export interface TPayment {
   note: string | null;
 }
 export interface TStudent {
-  examMap?: {n:number;total:number;solved:number;models:number}[];
+  examMap?: ExamMapRow[];
   student: {
     id: string;
     name: string;

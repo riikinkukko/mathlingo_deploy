@@ -1,8 +1,9 @@
+import type { ExamMapRow } from "@/lib/types";
 import { View } from "react-native";
 import { Card, Pill, T } from "./ui";
 import { C } from "@/theme";
 
-export function CourseMap({ rows }: { rows?: { n: number; total: number; solved: number; models: number }[] }) {
+export function CourseMap({ rows }: { rows?: ExamMapRow[] }) {
   if (!rows?.length) return null;
   return (
     <Card style={{ gap: 8 }}>
@@ -12,11 +13,14 @@ export function CourseMap({ rows }: { rows?: { n: number; total: number; solved:
           <Pill
             key={r.n}
             text={`№${r.n} · ${r.total ? r.solved + "/" + r.total : "—"}`}
-            bg={r.models >= 2 && r.solved >= Math.min(5, r.total) ? C.pineLight : C.white}
+            bg={r.status === "mastered" ? C.pineLight : C.white}
             color={C.inkSoft}
           />
         ))}
       </View>
+      {rows.some((r) => r.status === "intro") && (
+        <T size={12} color={C.inkSoft}>По №16–19 пока есть только стартовые задачи. Их решений недостаточно для оценки освоения.</T>
+      )}
     </Card>
   );
 }

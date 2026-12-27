@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorText } from "@/lib/api";
-import type { MobileProblem } from "@/lib/types";
+import type { ExamMapRow, MobileProblem } from "@/lib/types";
 import { Button, Card, Empty, ErrorBox, Header, Loading, Pill, Row, Screen, T } from "@/components/ui";
 import ProblemCard from "@/components/ProblemCard";
 import { plural } from "@/lib/hooks";
@@ -10,7 +10,7 @@ import { C, R } from "@/theme";
 
 interface MapPayload {
   total: number;
-  rows: { n: number; total: number; solved: number; models: number }[];
+  rows: ExamMapRow[];
 }
 interface SetPayload {
   n: number;
@@ -19,8 +19,6 @@ interface SetPayload {
   locked: number;
   items: { problem: MobileProblem; skillTitle: string }[];
 }
-
-const MASTERED_MIN = 5;
 
 /**
  * Тренировка по номерам ЕГЭ: карта из 19 номеров → подборка задач номера
@@ -37,23 +35,23 @@ function MapView({ onPick }: { onPick: (n: number) => void }) {
   if (q.isLoading && !q.data) return <Loading />;
   if (!q.data) return <Screen header={header}><ErrorBox message={errorText(q.error)} onRetry={() => q.refetch()} /></Screen>;
   const byN = new Map(q.data.rows.map((r) => [r.n, r]));
-  const mastered = q.data.rows.filter((r) => r.models >= 2 && r.solved >= Math.min(MASTERED_MIN, r.total)).length;
+  const mastered = q.data.rows.filter((r) => r.status === "mastered").length;
   return (
     <Screen header={header} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <T color={C.inkSoft}>
-        Для освоения нужны две разные модели. Во второй части учитываются решения, зачтённые проверяющим. Освоено {mastered} из {q.data.total}.
+        По №16–19 пока есть только стартовые задачи. Их решений недостаточно для оценки освоения. Во второй части учитываются решения, зачтённые проверяющим. Освоено {mastered} из {q.data.total}.
       </T>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {Array.from({ length: q.data.total }, (_, i) => i + 1).map((k) => {
           const r = byN.get(k);
-          const done = r && r.models >= 2 && r.solved >= Math.min(MASTERED_MIN, r.total);
+          const done = r && r.status === "mastered";
           const started = r && r.solved > 0;
           return (
             <Pressable
               key={k}
               disabled={!r?.total}
               onPress={() => onPick(k)}
-              accessibilityLabel={`Задание ${k}`}
+              accessibilityLabel={`Задание ${k}. Решено ${r?.solved ?? 0} из ${r?.total ?? 0}${r?.status === "intro" ? ". Стартовый набор решён" : ""}`}
               style={({ pressed }) => ({
                 width: "18%",
                 aspectRatio: 1,
