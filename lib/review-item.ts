@@ -9,6 +9,7 @@ export interface ReviewItem {
   attemptId: string;
   student: { id: string; name: string };
   problem: {
+    legacyScale?: boolean;
     id: string;
     text: string;
     egeTaskNumber: number | null;
@@ -35,6 +36,7 @@ export function toReviewItem(r: PendingReview, extra: Partial<Pick<ReviewItem, "
     student: { id: r.student.id, name: r.student.name },
     problem: {
       id: r.problem.id,
+      legacyScale: r.problem.legacyScale,
       text: r.problem.text,
       egeTaskNumber: r.problem.egeTaskNumber ?? null,
       solution: r.problem.explanation || r.problem.correctAnswer,

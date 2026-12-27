@@ -101,6 +101,9 @@ function mapSkill(row: typeof schema.skills.$inferSelect): Skill {
 export function mapProblem(row: typeof schema.problems.$inferSelect): Problem {
   return {
     id: row.id,
+    course: row.course ?? undefined,
+    previousNumber: row.previousCourse?.egeTaskNumber,
+    revisedContent: row.course?.review === "corrected",
     skillId: row.skillId ?? undefined,
     text: row.text,
     answerType: row.answerType,
@@ -138,6 +141,7 @@ function mapAttempt(row: typeof schema.attempts.$inferSelect): Attempt {
     id: row.id,
     studentId: row.studentId,
     problemId: row.problemId,
+    courseRevision: row.courseRevision ?? undefined,
     answer: row.answer,
     isCorrect: row.isCorrect,
     source: row.source,
@@ -241,9 +245,23 @@ export async function getProblemsForSkill(skillId: string, includeBank = false):
   return includeBank ? problems : problems.filter((p) => (p.tier ?? "core") === "core");
 }
 
-export async function getProblem(problemId: string): Promise<Problem | undefined> {
+export function problemAt(row: typeof schema.problems.$inferSelect, issued?: string) {
+  const prior = row.previousCourse;
+  if (issued === "legacy" || (prior && issued && Date.parse(issued) < Date.parse(prior.until))) {
+    return { ...mapProblem({...row,...prior}), course: undefined, legacyScale: true };
+  }
+  return mapProblem(row);
+}
+
+function attemptMax(p: Problem, a: Attempt) {
+  const old = !a.courseRevision;
+  const n = old && p.previousNumber !== undefined ? p.previousNumber : p.egeTaskNumber;
+  return maxPointsForTask(n, p.id, old);
+}
+
+export async function getProblem(problemId: string, issued?: string): Promise<Problem | undefined> {
   const rows = await db.select().from(schema.problems).where(eq(schema.problems.id, problemId)).limit(1);
-  return rows[0] ? mapProblem(rows[0]) : undefined;
+  return rows[0] ? problemAt(rows[0], issued) : undefined;
 }
 
 /** Для каждого НАВЫКА: сколько задач решено верно (уникальных) из скольких всего. */
@@ -431,28 +449,7 @@ export async function computeWeekActivity(
   });
 }
 
-/** Карта экзамена: по каждому номеру ЕГЭ — сколько задач в банке и сколько
- * из них ученик решил верно (в любом режиме). */
-export async function getExamMapForStudent(
-  studentId: string
-): Promise<{ n: number; total: number; solved: number }[]> {
-  const rows = await db.execute(sql`
-    select p.ege_task_number as n,
-           count(*)::int as total,
-           count(*) filter (where exists (
-             select 1 from ${schema.attempts} a
-             where a.problem_id = p.id and a.student_id = ${studentId} and a.is_correct
-           ))::int as solved
-    from ${schema.problems} p
-    where p.ege_task_number is not null
-    group by 1
-  `);
-  return (rows.rows as { n: number; total: number; solved: number }[]).map((r) => ({
-    n: Number(r.n),
-    total: Number(r.total),
-    solved: Number(r.solved),
-  }));
-}
+export { getExamMapForStudent } from "./course-pool";
 
 export type PathState = "done" | "current" | "locked";
 
@@ -551,9 +548,15 @@ export async function homeworkStatus(hw: Homework, studentId: string) {
   const correctRows = await db
     .select({ problemId: schema.attempts.problemId, createdAt: schema.attempts.createdAt })
     .from(schema.attempts)
+    .innerJoin(schema.problems,eq(schema.problems.id,schema.attempts.problemId))
     .where(
       and(
         eq(schema.attempts.studentId, studentId),
+        inArray(schema.attempts.problemId, hw.problemIds),
+        sql`(${schema.problems.course}->>'review' IS DISTINCT FROM 'corrected'
+          OR ${schema.problems.previousCourse} IS NULL
+          OR ((${schema.attempts.courseRevision} IS NULL) =
+              (${hw.createdAt}::timestamptz < (${schema.problems.previousCourse}->>'until')::timestamptz)))`,
         eq(schema.attempts.isCorrect, true),
         ...(isTest ? [eq(schema.attempts.source, "assignment")] : [])
       )
@@ -638,7 +641,7 @@ export async function getMistakesForStudent(
     const problem = byId.get(attempt.problemId);
     if (!problem) continue;
     const mock = mockGrades.get(attempt.id);
-    const max = mock?.max ?? (problem.egeTaskNumber ? maxPointsForTask(problem.egeTaskNumber, problem.id) : undefined);
+    const max = mock?.max ?? (problem.egeTaskNumber || problem.previousNumber ? attemptMax(problem, attempt) : undefined);
     const correct = mistakeVerdict(attempt, max, mock?.self);
     if (correct === null) continue;
     const prev = verdicts.get(problem.id);
@@ -1210,7 +1213,7 @@ export async function getPendingReviewsForTeacher(teacherId: string): Promise<Pe
     .from(schema.attempts)
     .where(and(eq(schema.attempts.reviewStatus, "pending"), inArray(schema.attempts.studentId, studentIds)));
 
-  const problems = (await db.select().from(schema.problems)).map(mapProblem);
+  const problems = await db.select().from(schema.problems).where(inArray(schema.problems.id,attemptRows.map(a=>a.problemId)));
   const skillRows = await db.select().from(schema.skills);
   const studentById = new Map(students.map((s) => [s.id, s]));
   const referenceAttempts = attemptRows.filter((a) => a.source === "mock" && isReferenceProblem(a.problemId));
@@ -1244,7 +1247,8 @@ export async function getPendingReviewsForTeacher(teacherId: string): Promise<Pe
   const result: PendingReview[] = [];
   for (const a of attemptRows) {
     const reference = referenceByAttempt.get(a.id);
-    const problem = reference?.problem ?? problems.find((p) => p.id === a.problemId);
+    const row = problems.find((p) => p.id === a.problemId);
+    const problem = reference?.problem ?? (row && problemAt(row,a.courseRevision ? undefined : "legacy"));
     const student = studentById.get(a.studentId);
     if (!problem || !student) continue;
     const skill = skillRows.find((s) => s.id === problem.skillId);
@@ -1282,7 +1286,9 @@ export async function getRecentReviewedForStudent(studentId: string, limit = 5):
       reviewStatus: schema.attempts.reviewStatus,
       reviewScore: schema.attempts.reviewScore,
       createdAt: schema.attempts.createdAt,
+      courseRevision: schema.attempts.courseRevision,
       problemText: schema.problems.text,
+      prior: schema.problems.previousCourse,
       problemId: schema.problems.id,
       egeTaskNumber: schema.problems.egeTaskNumber,
       skillTitle: schema.skills.title,
@@ -1301,11 +1307,11 @@ export async function getRecentReviewedForStudent(studentId: string, limit = 5):
   return rows.map((r) => ({
     attemptId: r.attemptId,
     skillTitle: r.skillTitle ?? "Своя задача",
-    problemText: r.problemText,
-    egeTaskNumber: r.egeTaskNumber ?? null,
+    problemText: !r.courseRevision && r.prior ? r.prior.text : r.problemText,
+    egeTaskNumber: !r.courseRevision && r.prior ? r.prior.egeTaskNumber : r.egeTaskNumber,
     decision: r.reviewStatus as "approved" | "needs_revision",
     score: r.reviewScore ?? null,
-    maxScore: maxPointsForTask(r.egeTaskNumber, r.problemId),
+    maxScore: maxPointsForTask(!r.courseRevision && r.prior ? r.prior.egeTaskNumber : r.egeTaskNumber, r.problemId, !r.courseRevision),
     submittedAt: r.createdAt.toISOString(),
   }));
 }
@@ -1337,7 +1343,8 @@ export interface ProblemState {
 
 export async function computeProblemStates(
   studentId: string,
-  problems: Problem[]
+  problems: Problem[],
+  assignment = false
 ): Promise<Record<string, ProblemState>> {
   if (problems.length === 0) return {};
   const problemIds = problems.map((p) => p.id);
@@ -1365,7 +1372,8 @@ export async function computeProblemStates(
 
   const result: Record<string, ProblemState> = {};
   for (const p of problems) {
-    const attempts = attemptRows.filter((a) => a.problemId === p.id);
+    const attempts = attemptRows.filter(a => a.problemId === p.id &&
+      (!assignment || !p.revisedContent || !!p.legacyScale === !a.courseRevision));
     if (attempts.length === 0) {
       result[p.id] = { status: "unsolved" };
       continue;
@@ -1378,7 +1386,7 @@ export async function computeProblemStates(
         feedback: last.teacherFeedback,
         approved: last.reviewStatus === "approved",
         ...(last.reviewScore !== undefined && (last.reviewStatus === "approved" || last.reviewStatus === "needs_revision")
-          ? { score: last.reviewScore, maxScore: maxPointsForTask(p.egeTaskNumber, p.id) }
+          ? { score: last.reviewScore, maxScore: attemptMax(p,last) }
           : {}),
       };
       const reviewed = !!review.image || !!review.feedback || review.score !== undefined;
@@ -2500,6 +2508,7 @@ export async function updateProblem(id: string, data: ProblemInput) {
   await db
     .update(schema.problems)
     .set({
+      course: null,
       skillId: data.skillId,
       text: data.text,
       answerType: data.answerType,

@@ -1,27 +1,7 @@
-/**
- * Максимальные баллы за задания второй части ЕГЭ по профильной математике
- * (нумерация ЕГЭ-2027, как в problems.ege_task_number — см. toEge2027Numbers
- * в scripts/seed.ts). Репетитор при проверке развёрнутого решения ставит
- * 0..макс. баллов по критериям ФИПИ.
- *
- *   №14 — 2  (уравнение)
- *   №15 — 3  (стереометрия)
- *   №16 — 2  (неравенство)
- *   №17 — 2  (моделирование реальной ситуации)
- *   №18 — 3  (планиметрия)
- *   №19 — 4  (параметр)
- *   №20 — 4  (числа и их свойства)
- *
- * №1–13 — краткий ответ, по 1 баллу (экономическая задача в ЕГЭ-2027 стала
- * №13 с кратким ответом). Итого 13 + 20 = 33 первичных балла (проект ФИПИ).
- *
- * Если ФИПИ поменяет шкалу — правится только эта таблица. Для задач без
- * номера (свои задачи репетитора) или с неизвестным номером — 2 балла.
- * Модуль без зависимостей: импортируется и на клиенте (карточка проверки).
- */
+import { COURSE_POINTS, PART1_LAST } from "./course";
 import { referenceMaxPoints } from "./mock-reference-id";
 
-export const EGE_2027_MAX_POINTS: Readonly<Record<number, number>> = {
+export const LEGACY_MAX_POINTS: Readonly<Record<number, number>> = {
   14: 2,
   15: 3,
   16: 2,
@@ -31,12 +11,15 @@ export const EGE_2027_MAX_POINTS: Readonly<Record<number, number>> = {
   20: 4,
 };
 
+export const EGE_2027_MAX_POINTS: Readonly<Record<number, number>> =
+  Object.fromEntries(COURSE_POINTS.map((v,i)=>[i+1,v]).slice(PART1_LAST));
+
 export const DEFAULT_MAX_POINTS = 2;
 
 /** Максимум баллов за задание с этим номером ЕГЭ-2027. */
-export function maxPointsForTask(egeTaskNumber: number | null | undefined, problemId?: string): number {
+export function maxPointsForTask(egeTaskNumber: number | null | undefined, problemId?: string, legacy = false): number {
   return referenceMaxPoints(problemId)
-    ?? (egeTaskNumber == null ? DEFAULT_MAX_POINTS : EGE_2027_MAX_POINTS[egeTaskNumber] ?? DEFAULT_MAX_POINTS);
+    ?? (egeTaskNumber == null ? DEFAULT_MAX_POINTS : (legacy ? LEGACY_MAX_POINTS : EGE_2027_MAX_POINTS)[egeTaskNumber] ?? DEFAULT_MAX_POINTS);
 }
 
 /**

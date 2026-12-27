@@ -177,7 +177,10 @@ test("мобильный API: новая работа, бланк, сохран�
 test("история: существующий №13 остаётся кратким, параллельный старт открывает одну попытку", async () => {
   const user = await makeUser();
   const legacy = { id: `legacy_${user.id}` };
-  const bank = await db.select().from(schema.problems);
+  // Исторический вариант был сформирован до перехода курса на 19 номеров.
+  const {registry} = await import("../../scripts/content/course-19");
+  const bank = (await db.select().from(schema.problems)).filter(p=>Object.hasOwn(registry,p.id))
+    .map(p=>({...p,egeTaskNumber:registry[p.id][0]}));
   await db.insert(schema.mockAttempts).values({
     id: legacy.id, studentId: user.id, variant: 1, mode: "free",
     items: buildVariant(buildPools(bank), 1),

@@ -1,8 +1,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db } from "../../lib/db/client";
-import * as schema from "../../lib/db/schema";
 import { getMistakePractice, getNumberPractice } from "../../lib/practice";
 import { computeDailyGoal, getUserById } from "../../lib/queries";
 import { makeUser, problems, attempt, cleanup, mskDay } from "../helpers";
@@ -42,22 +41,15 @@ test("работа над ошибками: Free без репетитора н�
 
 test("тренировка по номеру: только этот номер, без развёрнутых, сначала нерешённые", async () => {
   const u = await makeUser({ plan: "pro" });
-  const [row] = await db
-    .select({ n: schema.problems.egeTaskNumber })
-    .from(schema.problems)
-    .where(and(isNotNull(schema.problems.egeTaskNumber), isNotNull(schema.problems.skillId), ne(schema.problems.answerType, "DETAILED")))
-    .groupBy(schema.problems.egeTaskNumber)
-    .having(sql`count(*) > 10`)
-    .limit(1);
-  const n = row.n!;
-  const pool = await db.select().from(schema.problems).where(and(eq(schema.problems.egeTaskNumber, n), ne(schema.problems.answerType, "DETAILED")));
-  // Решаем верно все задачи, кроме двух.
-  const unsolved = pool.slice(0, 2).map((p) => p.id);
-  for (const p of pool.slice(2)) await attempt(u.id, p.id, true, mskDay(-1));
-  const r = await getNumberPractice(u, n);
-  assert.ok(r.items.length > 2);
-  assert.ok(r.items.every((i) => i.problem.egeTaskNumber === n && i.problem.answerType !== "DETAILED"));
-  assert.deepEqual(new Set(r.items.slice(0, 2).map((i) => i.problem.id)), new Set(unsolved.filter((id) => pool.find((p) => p.id === id)?.skillId)));
+  const first = await getNumberPractice(u, 5);
+  assert.equal(first.total,2);
+  const [p,q] = first.items.map(i=>i.problem);
+  assert.ok(p.answerType === "NUMBER" && q.answerType === "NUMBER");
+  const {performSubmitAttempt} = await import("../../lib/actions-core");
+  await performSubmitAttempt(u,p.id,p.correctAnswer,"review");
+  const next = await getNumberPractice(u,5);
+  assert.deepEqual(next.items.map(i=>i.problem.id),[q.id,p.id]);
+  assert.equal(next.solved,1);
 });
 
 test("цель дня считается по московскому дню: задача в 01:30 МСК — сегодня", async () => {

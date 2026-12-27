@@ -25,7 +25,7 @@ export function mockItemMax(item: MockAttemptItem): number {
 }
 
 export function mockItemCriteria(item: MockAttemptItem): Criterion[] | null {
-  return item.reference?.criteria ?? criteriaFor(item.n);
+  return item.reference?.criteria ?? criteriaFor(item.n, undefined, true);
 }
 
 export function mockAttemptMax(items: readonly MockAttemptItem[]): number {

@@ -1,3 +1,4 @@
+import { CourseMap } from "@/components/CourseMap";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
@@ -254,6 +255,7 @@ export function ParentChildView({ d, home }: { d: PChild; home: PHome | undefine
           </T>
         )}
       </Fold>
+      <CourseMap rows={d.examMap} />
       <Fold title="Прогресс по темам" summary={`решено ${d.stats.solved}`}>
         <Card style={{ gap: 10 }}>
           {d.topics.map((t) => (

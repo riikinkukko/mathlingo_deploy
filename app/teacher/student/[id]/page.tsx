@@ -40,6 +40,8 @@ import { pluralRu } from "@/lib/pluralize";
 import TeacherShell from "@/components/TeacherShell";
 import GradeBadge from "@/components/GradeBadge";
 import CollapsibleSection from "@/components/CollapsibleSection";
+import ExamMap from "@/components/ExamMap";
+import { getExamMapForStudent } from "@/lib/queries";
 import SkillsProgressSummary from "@/components/SkillsProgressSummary";
 import RecentList from "@/components/RecentList";
 import AddLessonForm from "@/components/AddLessonForm";
@@ -514,6 +516,7 @@ export default async function StudentDetailPage(
           title="Прогресс по навыкам"
           summary={`решено ${stats.solvedProblems} ${pluralRu(stats.solvedProblems, ["задача", "задачи", "задач"])}`}
         >
+          <ExamMap practice={false} rows={await getExamMapForStudent(student.id)} />
           <SkillsProgressSummary curriculum={curriculum} progress={progress} />
         </CollapsibleSection>
 

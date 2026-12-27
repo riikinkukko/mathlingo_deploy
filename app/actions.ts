@@ -111,13 +111,14 @@ export async function submitAttemptAction(
   problemId: string,
   answer: string,
   source: "lesson" | "assignment" | "review",
-  image?: string | null
+  image?: string | null,
+  homeworkId?: string
 ) {
   const user = await getSessionUser();
   if (!user || user.role !== "STUDENT") {
     return { error: "Нужно войти как ученик" };
   }
-  const result = await performSubmitAttempt(user, problemId, answer, source, image);
+  const result = await performSubmitAttempt(user, problemId, answer, source, image, { homeworkId });
   if ("error" in result) return result;
 
   // /student ревалидируем только для урочных/pending попыток — там показан
@@ -135,10 +136,10 @@ export async function submitAttemptAction(
   return result;
 }
 
-export async function revealSolutionAction(problemId: string) {
+export async function revealSolutionAction(problemId: string, homeworkId?: string) {
   const user = await getSessionUser();
   if (!user || user.role !== "STUDENT") return { error: "Нужно войти как ученик" };
-  return performRevealSolution(user, problemId);
+  return performRevealSolution(user, problemId, homeworkId);
 }
 
 // ---------- TEACHER: проверка развёрнутых решений ----------
@@ -169,7 +170,7 @@ export async function reviewAttemptAction(
   const paidOrder = !studentIds.has(attempt.studentId) && isReviewer(teacher) ? await getPaidOrderForAttempt(attemptId) : null;
   if (!studentIds.has(attempt.studentId) && !paidOrder) return { error: "Доступ запрещён" };
 
-  const problem = await getProblem(attempt.problemId);
+  const problem = await getProblem(attempt.problemId, attempt.courseRevision ? undefined : "legacy");
   // Проверять можно только развёрнутое решение, отправленное на проверку (или
   // уже проверенное — оценку можно поменять). Автоматически проверенный ответ
   // (числовой, выбор) раньше тоже можно было «перепроверить» и сменить верно/неверно.
@@ -179,7 +180,7 @@ export async function reviewAttemptAction(
   const skill = problem?.skillId ? await getSkill(problem.skillId) : undefined;
 
   // Баллы: 0..макс. для номера ЕГЭ; полный балл всегда означает «одобрено».
-  const maxPoints = maxPointsForTask(problem?.egeTaskNumber, problem?.id);
+  const maxPoints = maxPointsForTask(problem?.egeTaskNumber, problem?.id, problem?.legacyScale);
   const parsedScore = parseReviewScore(score, maxPoints);
   if (!parsedScore.ok) return { error: `Баллы — целое число от 0 до ${maxPoints}` };
   const reviewScore = parsedScore.score;

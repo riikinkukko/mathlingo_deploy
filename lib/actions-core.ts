@@ -1,3 +1,4 @@
+import { COURSE_REVISION } from "./course";
 import { questsJustCompleted } from "./daily-quests";
 import { db } from "./db/client";
 import { getPaidReviewPrice, isPaidReviewEnabled } from "./paid-review";
@@ -141,19 +142,33 @@ export function offlineAnswerTime(at: Date | undefined, source: string, now = Da
  * по-разному оборачивают результат — так логика не дублируется между вебом
  * и будущим мобильным клиентом.
  */
+async function assignedProblem(user: User, problemId: string, homeworkId?: string) {
+  const relevant = (await getHomeworksForStudent(user.id)).filter(h =>
+    h.problemIds.includes(problemId) && (!homeworkId || h.id === homeworkId));
+  if (!relevant.length) return undefined;
+  const ordered = relevant.map(h=>h.createdAt).sort();
+  const first = await getProblem(problemId,ordered[0]);
+  // Старый клиент мог не передавать ID. Не угадываем между разными редакциями.
+  if (!homeworkId && first?.legacyScale && ordered.length > 1 &&
+      !(await getProblem(problemId,ordered.at(-1)))?.legacyScale) return undefined;
+  return first;
+}
+
 export async function performSubmitAttempt(
   user: User,
   problemId: string,
   answer: string,
   source: "lesson" | "assignment" | "review",
   image?: string | null,
-  opts: { answeredAt?: Date } = {}
+  opts: { answeredAt?: Date; homeworkId?: string } = {}
 ) {
   if (typeof problemId !== "string" || typeof answer !== "string") return { error: "Введите ответ" as const };
   const createdAt = offlineAnswerTime(opts.answeredAt, source);
   // Ответ — до 4000 символов: развёрнутое решение влезает, мегабайты — нет.
   answer = answer.slice(0, 4000);
-  const problem = await getProblem(problemId);
+  const problem = source === "assignment"
+    ? await assignedProblem(user,problemId,opts.homeworkId) : await getProblem(problemId);
+  const courseRevision = problem?.legacyScale ? null : problem?.course?.revision ?? COURSE_REVISION;
   if (!problem) return { error: "Задача не найдена" as const };
   // К развёрнутому решению можно приложить фото/черновик — тогда текст не обязателен.
   const img = problem.answerType === "DETAILED" ? cleanImageDataUrl(image) : null;
@@ -203,6 +218,7 @@ export async function performSubmitAttempt(
       await db.transaction(async (tx) => {
         const attemptId = genId("a");
         await tx.insert(schema.attempts).values({
+          courseRevision,
           id: attemptId,
           studentId: user.id,
           problemId,
@@ -228,6 +244,7 @@ export async function performSubmitAttempt(
 
     const selfId = genId("a");
     await db.insert(schema.attempts).values({
+      courseRevision,
       id: selfId,
       studentId: user.id,
       problemId,
@@ -252,6 +269,7 @@ export async function performSubmitAttempt(
   const isCorrect = answersMatch(answer, problem.correctAnswer);
 
   await db.insert(schema.attempts).values({
+    courseRevision,
     id: genId("a"),
     studentId: user.id,
     problemId,
@@ -325,6 +343,7 @@ export async function performSubmitAttempt(
       and(
         eq(schema.attempts.studentId, user.id),
         eq(schema.attempts.problemId, problemId),
+        !problem.revisedContent ? undefined : sql`(${schema.attempts.courseRevision} IS NULL) = ${!!problem.legacyScale}`,
         eq(schema.attempts.isCorrect, false)
       )
     );
@@ -349,10 +368,11 @@ export async function performSubmitAttempt(
  */
 export async function performRevealSolution(
   user: User,
-  problemId: string
+  problemId: string,
+  homeworkId?: string
 ): Promise<{ explanation: string; correctAnswer: string } | { error: string }> {
   if (typeof problemId !== "string") return { error: "Задача не найдена" };
-  const problem = await getProblem(problemId);
+  const problem = homeworkId ? await assignedProblem(user,problemId,homeworkId) : await getProblem(problemId);
   if (!problem) return { error: "Задача не найдена" };
   const accessible =
     (await canStudentAccessProblem(user, problem, "lesson")) ||
@@ -366,7 +386,8 @@ export async function performRevealSolution(
   const own = await db
     .select({ isCorrect: schema.attempts.isCorrect })
     .from(schema.attempts)
-    .where(and(eq(schema.attempts.studentId, user.id), eq(schema.attempts.problemId, problem.id)));
+    .where(and(eq(schema.attempts.studentId, user.id), eq(schema.attempts.problemId, problem.id),
+      !problem.revisedContent ? undefined : sql`(${schema.attempts.courseRevision} IS NULL) = ${!!problem.legacyScale}`));
   const solved = own.some((a) => a.isCorrect === true);
   const wrong = own.filter((a) => a.isCorrect === false).length;
   if (!solved && wrong < 3) return { error: "Ответ откроется после трёх попыток" };

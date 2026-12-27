@@ -127,7 +127,7 @@ export async function getPaidReviewQueue(): Promise<(PendingReview & { paidAt: s
     const a = attempts.find((x) => x.id === o.attemptId);
     const st = students.find((x) => x.id === o.studentId);
     if (!a || !st) continue;
-    const problem = await getProblem(a.problemId);
+    const problem = await getProblem(a.problemId, a.courseRevision ? undefined : "legacy");
     if (!problem) continue;
     const skill = problem.skillId ? await getSkill(problem.skillId) : undefined;
     out.push({
@@ -181,7 +181,7 @@ export async function getStudentChecks(studentId: string): Promise<StudentCheck[
   for (const o of orders) {
     const a = attempts.find((x) => x.id === o.attemptId);
     if (!a) continue;
-    const problem = await getProblem(a.problemId);
+    const problem = await getProblem(a.problemId, a.courseRevision ? undefined : "legacy");
     const skill = problem?.skillId ? await getSkill(problem.skillId) : undefined;
     const img = images.find((i) => i.id === a.id);
     out.push({
@@ -191,7 +191,7 @@ export async function getStudentChecks(studentId: string): Promise<StudentCheck[
       decision: a.reviewStatus === "approved" || a.reviewStatus === "needs_revision" ? a.reviewStatus : null,
       feedback: a.teacherFeedback,
       score: a.reviewScore ?? null,
-      maxScore: maxPointsForTask(problem?.egeTaskNumber),
+      maxScore: maxPointsForTask(problem?.egeTaskNumber, problem?.id, problem?.legacyScale),
       problemText: problem?.text ?? "",
       skillId: problem?.skillId ?? null,
       skillTitle: skill?.title ?? "",

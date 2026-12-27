@@ -10,7 +10,7 @@ import { C, R } from "@/theme";
 
 interface MapPayload {
   total: number;
-  rows: { n: number; total: number; solved: number }[];
+  rows: { n: number; total: number; solved: number; models: number }[];
 }
 interface SetPayload {
   n: number;
@@ -23,7 +23,7 @@ interface SetPayload {
 const MASTERED_MIN = 5;
 
 /**
- * Тренировка по номерам ЕГЭ: карта из 20 номеров → подборка задач номера
+ * Тренировка по номерам ЕГЭ: карта из 19 номеров → подборка задач номера
  * (сначала не решённые). Сервер: app/api/m/practice, lib/practice.ts.
  */
 export default function PracticeScreen() {
@@ -33,25 +33,25 @@ export default function PracticeScreen() {
 
 function MapView({ onPick }: { onPick: (n: number) => void }) {
   const q = useQuery({ queryKey: ["practice-map"], queryFn: () => api<MapPayload>("/api/m/practice") });
-  const header = <Header title="Тренировка по номерам" subtitle="Задания ЕГЭ от №1 до №20" />;
+  const header = <Header title="Тренировка по номерам" subtitle="Задания ЕГЭ от №1 до №19" />;
   if (q.isLoading && !q.data) return <Loading />;
   if (!q.data) return <Screen header={header}><ErrorBox message={errorText(q.error)} onRetry={() => q.refetch()} /></Screen>;
   const byN = new Map(q.data.rows.map((r) => [r.n, r]));
-  const mastered = q.data.rows.filter((r) => r.solved >= Math.min(MASTERED_MIN, r.total)).length;
+  const mastered = q.data.rows.filter((r) => r.models >= 2 && r.solved >= Math.min(MASTERED_MIN, r.total)).length;
   return (
     <Screen header={header} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <T color={C.inkSoft}>
-        Выбери номер — получишь подборку его задач: сначала те, что ещё не решал. Освоено {mastered} из {q.data.total}.
+        Для освоения нужны две разные модели. Во второй части учитываются решения, зачтённые проверяющим. Освоено {mastered} из {q.data.total}.
       </T>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {Array.from({ length: q.data.total }, (_, i) => i + 1).map((k) => {
           const r = byN.get(k);
-          const done = r && r.solved >= Math.min(MASTERED_MIN, r.total);
+          const done = r && r.models >= 2 && r.solved >= Math.min(MASTERED_MIN, r.total);
           const started = r && r.solved > 0;
           return (
             <Pressable
               key={k}
-              disabled={!r}
+              disabled={!r?.total}
               onPress={() => onPick(k)}
               accessibilityLabel={`Задание ${k}`}
               style={({ pressed }) => ({
@@ -85,7 +85,8 @@ function MapView({ onPick }: { onPick: (n: number) => void }) {
 
 function SetView({ n, onBack }: { n: number; onBack: () => void }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["practice", n], queryFn: () => api<SetPayload>(`/api/m/practice?n=${n}`), staleTime: 0 });
+  const [training,setTraining] = useState(false);
+  const q = useQuery({ queryKey: ["practice", n, training], queryFn: () => api<SetPayload>(`/api/m/practice?n=${n}&mode=${training ? "training" : "exam"}`), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const [index, setIndex] = useState(0);
   const [solvedNow, setSolvedNow] = useState(false);
   const header = <Header title={`Задание №${n}`} onBack={onBack} />;
@@ -93,18 +94,22 @@ function SetView({ n, onBack }: { n: number; onBack: () => void }) {
   if (!q.data) return <Screen header={header}><ErrorBox message={errorText(q.error)} onRetry={() => q.refetch()} /></Screen>;
   const { items } = q.data;
   const item = items[index];
+  const toggle = <Button kind="secondary" title={training ? "К экзаменационным заданиям" : "К учебным упражнениям"} onPress={() => {
+    setIndex(0);
+    setSolvedNow(false);
+    setTraining(!training);
+  }} />;
 
   if (!items.length) {
     const text =
       q.data.total === 0
-        ? n >= 14
-          ? "Это задание второй части — его решают с развёрнутым ответом. Тренируй его в уроках и пробниках."
-          : "Задачи этого номера скоро появятся."
+        ? "Пока нет задач в этом режиме."
         : q.data.locked > 0
           ? "Задачи этого номера пока закрыты на твоём тарифе."
           : "Задач для тренировки пока нет.";
     return (
       <Screen header={header}>
+        {toggle}
         <Empty mood="thinking" title={`Задание №${n}`} text={text} action={<Button title="К номерам" kind="secondary" onPress={onBack} />} />
       </Screen>
     );
@@ -112,6 +117,7 @@ function SetView({ n, onBack }: { n: number; onBack: () => void }) {
 
   return (
     <Screen header={header}>
+      {toggle}
       {!item ? (
         <Empty
           mood="happy"
@@ -146,7 +152,7 @@ function SetView({ n, onBack }: { n: number; onBack: () => void }) {
             <Pill text={item.skillTitle} bg={C.violetLight} color={C.violetText} />
           </Row>
           <Card>
-            <ProblemCard key={item.problem.id} problem={item.problem} source="review" onSolved={() => setSolvedNow(true)} />
+            <ProblemCard key={item.problem.id} problem={item.problem} source="review" onSolved={() => {setSolvedNow(true); qc.invalidateQueries({queryKey:["practice-map"]});}} />
           </Card>
           <Button
             title={solvedNow ? "Дальше" : "Пропустить"}

@@ -1,4 +1,5 @@
 "use client";
+import { courseLabel } from "@/lib/course";
 import MathText from "@/components/MathText";
 import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
 
@@ -55,6 +56,7 @@ export default function ProblemCard({
   previousAnswer,
   review,
   allowHints = true,
+  homeworkId,
   source,
   locked = false,
   onSolved,
@@ -73,6 +75,7 @@ export default function ProblemCard({
   /** проверка репетитора: фото с пометками, комментарий */
   review?: ReviewInfo;
   allowHints?: boolean;
+  homeworkId?: string;
   source: "lesson" | "assignment" | "review";
   locked?: boolean;
   onSolved?: () => void;
@@ -195,7 +198,7 @@ export default function ProblemCard({
   /** Отправка ответа — из формы под задачей и из поля ответа в черновике. */
   async function runSubmit(): Promise<"correct" | "wrong" | "other"> {
     {
-      const res = await submitAttemptAction(problem.id, answer, source, isDetailed ? solutionImage?.url ?? null : null);
+      const res = await submitAttemptAction(problem.id, answer, source, isDetailed ? solutionImage?.url ?? null : null, homeworkId);
       if ("error" in res) {
         setServerError(typeof res.error === "string" ? res.error : "Не удалось отправить ответ");
         return "other";
@@ -246,7 +249,7 @@ export default function ProblemCard({
 
   function handleReveal() {
     startTransition(async () => {
-      const res = await revealSolutionAction(problem.id);
+      const res = await revealSolutionAction(problem.id, homeworkId);
       if ("error" in res) {
         setServerError(res.error ?? null);
         return;
@@ -345,6 +348,7 @@ export default function ProblemCard({
         </div>
       )}
 
+      {problem.course && <p className="mb-2 text-xs font-bold text-ink-soft">{courseLabel(problem.course)}</p>}
       <MathText className="mb-4 text-ink">{problem.text}</MathText>
 
       {/* Фото страницы сборника — условие задачи репетитора «из Ященко» */}

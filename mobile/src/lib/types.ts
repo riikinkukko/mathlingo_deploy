@@ -57,6 +57,7 @@ export interface HomePayload {
 }
 
 export interface MobileProblem {
+  courseLabel?: string;
   id: string;
   text: string;
   answerType: "NUMBER" | "CHOICE" | "DETAILED";

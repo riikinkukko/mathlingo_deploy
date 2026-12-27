@@ -15,6 +15,7 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 export default function AssignmentFlow({
+  homeworkId,
   title,
   kind,
   allowHints,
@@ -23,6 +24,7 @@ export default function AssignmentFlow({
   deadlineAt,
   canAskTeacher = false,
 }: {
+  homeworkId: string;
   title: string;
   kind: string;
   allowHints: boolean;
@@ -127,6 +129,7 @@ export default function AssignmentFlow({
         review={currentState.review}
         allowHints={allowHints}
         source="assignment"
+        homeworkId={homeworkId}
         locked={expired}
         onSolved={() => handleSolved(current.problem.id)}
         onWrong={() => setCombo(0)}

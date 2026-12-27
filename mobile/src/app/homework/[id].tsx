@@ -54,7 +54,7 @@ export default function HomeworkScreen() {
           <T w="bold" size={12} color={C.inkSoft}>
             Задача {i + 1} · {it.skillTitle}
           </T>
-          <ProblemCard problem={it.problem} state={it.state} source="assignment" allowHints={d.homework.allowHints} canAskTeacher onSolved={refresh} />
+          <ProblemCard problem={it.problem} state={it.state} source="assignment" homeworkId={d.homework.id} allowHints={d.homework.allowHints} canAskTeacher onSolved={refresh} />
         </View>
       ))}
     </Screen>

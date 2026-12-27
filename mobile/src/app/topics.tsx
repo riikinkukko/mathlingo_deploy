@@ -11,7 +11,7 @@ export default function TopicsScreen() {
   const home = useHome(topic);
   const topics = home.data?.topics ?? [];
   return (
-    <Screen header={<Header title="Темы" subtitle="Программа профильного ЕГЭ, от №1 до №20" />}>
+    <Screen header={<Header title="Темы" subtitle="Программа профильного ЕГЭ, от №1 до №19" />}>
       {topics.map((t) => {
         const active = t.id === (current ?? home.data?.topic?.id);
         return (

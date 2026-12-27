@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import SeoShell, { SeoCta } from "@/components/seo/SeoShell";
 import { ARTICLES, articleUrl } from "@/lib/seo/articles";
 import MathText from "@/components/MathText";
@@ -13,7 +13,7 @@ export const revalidate = 86400;
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return EGE_TASKS.map((t) => ({ slug: t.slug }));
+  return [...EGE_TASKS.map((t) => ({ slug: t.slug })), {slug:"zadanie-20"}];
 }
 
 const find = (slug: string) => EGE_TASKS.find((t) => t.slug === slug);
@@ -57,6 +57,7 @@ function List({ items, mark }: { items: string[]; mark: string }) {
 export default async function EgeTaskPage(props: { params: Promise<{ slug: string }> }) {
   const { slug } = await props.params;
   const t = find(slug);
+  if (slug === "zadanie-20") permanentRedirect("/ege/zadanie-19");
   if (!t) notFound();
   const [all, sample] = await Promise.all([
     safe(getAllTaskStats(), new Map<number, TaskStats>()),

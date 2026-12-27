@@ -1,9 +1,3 @@
-/**
- * Критерии оценивания заданий второй части (№14–20) — по формулировкам ФИПИ.
- * Используются в самопроверке пробника: ученик сравнивает своё решение с
- * эталонным и выбирает балл по этой таблице. Критерии №17 взяты из проекта
- * демоверсии 2027 года и могут уточниться в утверждённой версии.
- */
 import { isReferenceProblem } from "./mock-reference-id";
 
 export interface Criterion {
@@ -11,7 +5,7 @@ export interface Criterion {
   text: string;
 }
 
-export const EGE_CRITERIA: Readonly<Record<number, Criterion[]>> = {
+export const LEGACY_CRITERIA: Readonly<Record<number, Criterion[]>> = {
   14: [
     { points: 2, text: "Обоснованно получены верные ответы в обоих пунктах." },
     {
@@ -82,8 +76,26 @@ export const EGE_CRITERIA: Readonly<Record<number, Criterion[]>> = {
   ],
 };
 
-export function criteriaFor(egeNumber: number | null | undefined, problemId?: string): Criterion[] | null {
+export const EGE_CRITERIA: Readonly<Record<number, Criterion[]>> =
+  Object.fromEntries(Object.entries(LEGACY_CRITERIA).map(([n,rows])=>[Number(n)-1,rows]));
+
+function rubric(n: number, requirement: string) {
+  return EGE_CRITERIA[n].map((c,i) => i ? c : {...c, text:requirement});
+}
+// Для новых заданий критерий полного ответа привязан к конкретной модели.
+const assessment: Record<string, Criterion[]> = {
+  course19_16_debt: rubric(16,"Составлена модель равномерного погашения долга, обоснованно определены срок и сумма кредита."),
+  course19_16_deposit: rubric(16,"Учтён момент пополнения вклада, обоснованно найдены ставка и процентный доход."),
+  course19_17_secants: rubric(17,"Доказано подобие треугольников и обоснованно найдена длина AC."),
+  course19_17_trapezoid: rubric(17,"Доказано равенство площадей и обоснованно вычислена площадь трапеции."),
+  course19_19_sum: rubric(19,"Даны пример для пункта а), доказательство невозможности для б), верхняя граница минимума и достигающий её пример для в)."),
+  course19_19_residue: rubric(19,"Обоснованы ответы о выборе 12 чисел и пары 7 и 18, доказана верхняя граница и приведён пример её достижения."),
+};
+
+export function criteriaFor(egeNumber: number | null | undefined, problemId?: string, legacy = false): Criterion[] | null {
   if (isReferenceProblem(problemId)) return null;
   if (egeNumber == null) return null;
+  if (legacy) return LEGACY_CRITERIA[egeNumber] ?? null;
+  if (problemId && Object.hasOwn(assessment,problemId)) return assessment[problemId];
   return EGE_CRITERIA[egeNumber] ?? null;
 }

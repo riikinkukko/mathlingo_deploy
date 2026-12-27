@@ -102,6 +102,7 @@ export interface TPayment {
   note: string | null;
 }
 export interface TStudent {
+  examMap?: {n:number;total:number;solved:number;models:number}[];
   student: {
     id: string;
     name: string;
@@ -150,6 +151,7 @@ export interface TReviewItem {
   attemptId: string;
   student: { id: string; name: string };
   problem: { id: string; text: string; egeTaskNumber: number | null; solution: string; diagramSvg: string | null; photoPath?: string | null };
+  criteria?: {points:number;text:string}[] | null;
   maxPoints: number | null;
   skillTitle: string;
   answer: string;
@@ -220,7 +222,7 @@ type Views = {
   group: TGroupDetail;
   questions: { questions: TQuestion[] };
   builder: TBuilder;
-  problems: { problems: { id: string; text: string; egeTaskNumber: number | null; answerType: string; difficulty: number; diagramSvg: string | null }[] };
+  problems: { problems: { courseLabel?: string; id: string; text: string; egeTaskNumber: number | null; answerType: string; difficulty: number; diagramSvg: string | null }[] };
   settings: TSettings;
   reportDraft: { date: string; topic: string; facts: string[]; report: string };
 };

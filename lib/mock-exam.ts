@@ -169,7 +169,7 @@ export function primaryToTest(primary: number, examMax = MAX_PRIMARY): number {
 }
 
 export function maxPointsForSlot(n: number): number {
-  return isPart1(n) ? 1 : maxPointsForTask(n);
+  return isPart1(n) ? 1 : maxPointsForTask(n, undefined, true);
 }
 
 /** Максимум первичных баллов для набора номеров (вариант без каких-то номеров). */

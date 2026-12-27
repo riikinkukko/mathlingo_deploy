@@ -42,7 +42,7 @@ export default async function HomeworkListPage() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-display text-[15px] font-black text-ink">Пробники ЕГЭ</span>
-            <span className="block text-[13px] text-ink-soft">20 заданий в формате экзамена, баллы по шкале ЕГЭ</span>
+            <span className="block text-[13px] text-ink-soft">19 заданий в формате экзамена, баллы по шкале ЕГЭ</span>
           </span>
           <span className="text-sm font-black text-pine">Открыть</span>
         </a>

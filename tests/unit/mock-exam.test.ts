@@ -11,7 +11,7 @@ import {
   normalizeBlankAnswer,
   primaryToTest,
 } from "../../lib/mock-exam";
-import { EGE_CRITERIA } from "../../lib/ege-criteria";
+import { LEGACY_CRITERIA as EGE_CRITERIA } from "../../lib/ege-criteria";
 import { maxPointsForTask } from "../../lib/ege-points";
 
 test("бланк: целые и десятичные дроби проходят, остальное — с подсказкой", () => {
@@ -95,7 +95,7 @@ test("критерии второй части согласованы с мак�
   for (let n = 14; n <= 20; n++) {
     const c = EGE_CRITERIA[n];
     assert.ok(c, `критерии для №${n}`);
-    assert.equal(c[0].points, maxPointsForTask(n), `№${n}: верхний критерий = максимум`);
+    assert.equal(c[0].points, maxPointsForTask(n, undefined, true), `№${n}: верхний критерий = максимум`);
     assert.equal(c[c.length - 1].points, 0);
   }
 });

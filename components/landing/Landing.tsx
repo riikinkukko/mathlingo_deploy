@@ -221,7 +221,7 @@ export default async function Landing({ initial = "tutor" }: { initial?: Audienc
               href="/ege"
               className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-pine-light px-4 py-3 text-[15px] font-extrabold text-pine-dark hover:bg-pine-mint"
             >
-              Разбор всех 20 заданий ЕГЭ по номерам →
+              Разбор всех 19 заданий ЕГЭ по номерам →
             </a>
             <a
               href="/stati"

@@ -1,3 +1,4 @@
+import { CourseMap } from "@/components/CourseMap";
 import { useEffect, useState } from "react";
 import { say } from "@/lib/alert";
 import { Share, View } from "react-native";
@@ -387,6 +388,7 @@ export default function TeacherStudent() {
         </View>
       </Row>
       {d.reviews ? <Button title={`Проверить работы (${d.reviews})`} onPress={() => router.push({ pathname: "/teacher/reviews", params: { studentId: d.student.id } })} /> : null}
+      <CourseMap rows={d.examMap} />
       <Seg
         value={tab}
         onChange={setTab}

@@ -1,5 +1,6 @@
 "use server";
 
+import { courseNumber } from "@/lib/course";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/lib/auth";
@@ -147,6 +148,7 @@ function buildProblemInput(formData: FormData, skillId: string | null): ProblemI
     }
   }
   const egeRaw = String(formData.get("egeTaskNumber") || "").trim();
+  if (egeRaw && !courseNumber(egeRaw)) redirect(`/teacher/content/skill/${skillId}?error=1`);
   const tierRaw = String(formData.get("tier") || "core");
 
   return {
@@ -160,8 +162,7 @@ function buildProblemInput(formData: FormData, skillId: string | null): ProblemI
     hints: hints.length > 0 ? hints : ["Внимательно перечитайте условие ещё раз."],
     explanation: String(formData.get("explanation") || "").trim(),
     difficulty: (parseInt(String(formData.get("difficulty") || "2"), 10) || 2) as 1 | 2 | 3,
-    // Номера ЕГЭ-2027: 1–20, остальное не сохраняем.
-    egeTaskNumber: egeRaw && parseInt(egeRaw, 10) >= 1 && parseInt(egeRaw, 10) <= 20 ? parseInt(egeRaw, 10) : null,
+    egeTaskNumber: courseNumber(egeRaw),
     tier: tierRaw === "bank" ? "bank" : "core",
   };
 }

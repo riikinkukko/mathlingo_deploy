@@ -3,6 +3,9 @@
  * что и у страниц /teacher/* на сайте, но в виде JSON и только нужные поля
  * (полный профиль ученика с хешем пароля в ответ не попадает).
  */
+import { courseLabel } from "../course";
+import { criteriaFor } from "../ege-criteria";
+import { getExamMapForStudent } from "../course-pool";
 import {
   computeOverallStats,
   getCurriculum,
@@ -225,6 +228,7 @@ export async function teacherStudent(user: User, studentId: string) {
   const homeworks = hwAll.filter((h) => h.teacherId === user.id);
   const statuses = await Promise.all(homeworks.map((h) => homeworkStatus(h, s.id)));
   return {
+    examMap: await getExamMapForStudent(studentId),
     student: {
       id: s.id,
       name: s.name,
@@ -315,7 +319,8 @@ export async function teacherReviews(user: User) {
             diagramSvg: diagramSvg(it.problem.diagram ?? undefined),
             photoPath: it.problem.photoId ? `/api/task-photo/${it.problem.photoId}` : null,
           },
-          maxPoints: it.problem.egeTaskNumber ? maxPointsForTask(it.problem.egeTaskNumber, it.problem.id) : null,
+          criteria: it.mockCriteria ?? criteriaFor(it.problem.egeTaskNumber,it.problem.id,it.problem.legacyScale),
+          maxPoints: it.problem.egeTaskNumber ? maxPointsForTask(it.problem.egeTaskNumber, it.problem.id, it.problem.legacyScale) : null,
           skillTitle: it.skillTitle,
           answer: it.answer,
           submittedAt: it.submittedAt,
@@ -440,6 +445,7 @@ export async function teacherSkillProblems(skillId: string) {
     problems: problems.map((p) => ({
       id: p.id,
       text: p.text,
+      courseLabel: courseLabel(p.course),
       egeTaskNumber: p.egeTaskNumber ?? null,
       answerType: p.answerType,
       difficulty: p.difficulty,

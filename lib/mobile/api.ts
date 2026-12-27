@@ -3,6 +3,7 @@
  * Bearer-токену, чтение JSON с лимитом размера, сериализация задач и
  * навыков в формат приложения.
  */
+import { courseLabel } from "../course";
 import { NextResponse } from "next/server";
 import { getBearerUser } from "@/lib/api-auth";
 import type { Problem, TheoryCard, User } from "@/lib/types";
@@ -52,6 +53,7 @@ export interface MobileProblem {
   /** Фото страницы сборника (условие задачи репетитора): путь на сервере, грузить с токеном. */
   photoPath: string | null;
   keyFormula: string | null;
+  courseLabel?: string;
   egeTaskNumber: number | null;
   /** Подсказки по нарастающей (без ответа) — для урока без сети. */
   hints: string[];
@@ -74,6 +76,7 @@ export function mobileProblem(p: Problem, opts: { offline?: boolean } = {}): Mob
     diagramSvg: diagramSvg(p.diagram),
     photoPath: p.photoId ? `/api/task-photo/${p.photoId}` : null,
     keyFormula: p.keyFormula ?? null,
+    courseLabel: courseLabel(p.course),
     egeTaskNumber: p.egeTaskNumber ?? null,
     hints: offline ? p.hints : [],
     check: offline && p.answerType !== "DETAILED" ? answerFingerprint(p.id, p.correctAnswer) : null,

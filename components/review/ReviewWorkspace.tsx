@@ -247,8 +247,8 @@ function Work({
   }, []);
 
   // ---------------------------------------------------- оценка
-  const maxPoints = maxPointsForTask(review.problem.egeTaskNumber, review.problem.id);
-  const criteria = review.mockCriteria ?? criteriaFor(review.problem.egeTaskNumber, review.problem.id);
+  const maxPoints = maxPointsForTask(review.problem.egeTaskNumber, review.problem.id, review.problem.legacyScale);
+  const criteria = review.mockCriteria ?? criteriaFor(review.problem.egeTaskNumber, review.problem.id, review.problem.legacyScale);
   const [score, setScore] = useState<number | null>(draft?.score ?? null);
   const [feedback, setFeedback] = useState(draft?.feedback ?? "");
   const [saving, setSaving] = useState<Decision | null>(null);

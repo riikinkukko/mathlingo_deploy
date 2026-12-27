@@ -1,3 +1,4 @@
+import { courseNumber } from "@/lib/course";
 import { getExamMapForStudent } from "@/lib/queries";
 import { EXAM_TASK_COUNT, getNumberPractice } from "@/lib/practice";
 import { fail, json, mobileProblem, requireStudent } from "@/lib/mobile/api";
@@ -17,9 +18,9 @@ export async function GET(req: Request) {
     const rows = await getExamMapForStudent(user.id);
     return json({ total: EXAM_TASK_COUNT, rows });
   }
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1 || n > EXAM_TASK_COUNT) return fail("Нет такого номера", 400);
-  const r = await getNumberPractice(user, n);
+  const n = courseNumber(raw);
+  if (!n) return fail("Нет такого номера", 400);
+  const r = await getNumberPractice(user, n, new URL(req.url).searchParams.get("mode") === "training");
   return json({
     n,
     total: r.total,

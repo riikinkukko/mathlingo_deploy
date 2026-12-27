@@ -1,17 +1,11 @@
-/**
- * Карта экзамена на «Прогрессе»: клетка на каждый номер ЕГЭ. Статус считается
- * по банку задач: освоено — решено не меньше 5 задач номера (или все, если их
- * меньше), в процессе — решена хотя бы одна, скоро — задач этого номера в
- * приложении пока нет. Число номеров — EXAM_TASKS (20, ЕГЭ-2027).
- */
-const EXAM_TASKS = 20;
+import { EXAM_TASK_COUNT as EXAM_TASKS } from "@/lib/course";
 const MASTERED_MIN = 5;
 
 export default function ExamMap({
   rows,
   practice = true,
 }: {
-  rows: { n: number; total: number; solved: number }[];
+  rows: { n: number; total: number; solved: number; models: number }[];
   /** Клетки — ссылки на тренировку номера (у ученика); у родителя/репетитора — нет. */
   practice?: boolean;
 }) {
@@ -19,9 +13,9 @@ export default function ExamMap({
   const cells = Array.from({ length: EXAM_TASKS }, (_, i) => {
     const n = i + 1;
     const r = byN.get(n);
-    const status: "mastered" | "progress" | "todo" | "soon" = !r
+    const status: "mastered" | "progress" | "todo" | "soon" = !r?.total
       ? "soon"
-      : r.solved >= Math.min(MASTERED_MIN, r.total)
+      : r.models >= 2 && r.solved >= Math.min(MASTERED_MIN, r.total)
         ? "mastered"
         : r.solved > 0
           ? "progress"
@@ -70,7 +64,7 @@ export default function ExamMap({
           );
         })}
       </ul>
-      {practice && <p className="mt-2 text-[12px] font-semibold text-ink-soft">Нажми на номер — откроется тренировка по нему.</p>}
+      {practice && <p className="mt-2 text-[12px] font-semibold text-ink-soft">Выбери номер для тренировки. Для освоения нужны две разные модели. Во второй части учитываются решения, зачтённые проверяющим.</p>}
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-bold text-ink-soft">
         {(["mastered", "progress", "todo", "soon"] as const).map((k) => (
           <span key={k} className="flex items-center gap-1.5">

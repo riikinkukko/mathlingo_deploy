@@ -163,6 +163,7 @@ function SkillProblems({ skillId, selected, toggle }: { skillId: string; selecte
                 {p.egeTaskNumber ? <Pill text={`№${p.egeTaskNumber}`} bg={C.violetLight} color={C.violetText} /> : null}
                 {p.answerType === "DETAILED" ? <Pill text="развёрнутая" bg={C.amberLight} color={C.amberText} /> : null}
               </Row>
+              {p.courseLabel ? <T size={12} color={C.inkSoft}>{p.courseLabel}</T> : null}
               <MathText size={16} passive>{p.text}</MathText>
               {p.diagramSvg ? <Diagram svg={p.diagramSvg} maxHeight={140} /> : null}
             </Card>

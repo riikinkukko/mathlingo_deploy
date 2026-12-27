@@ -404,6 +404,8 @@ export const skills = pgTable("skills", {
 });
 
 export const problems = pgTable("problems", {
+  course: jsonb("course").$type<import("../course").Course>(),
+  previousCourse: jsonb("previous_course").$type<import("../course").PreviousCourse>(),
   id: text("id").primaryKey(),
   // NULL — "своя" задача учителя, не привязана ни к одному навыку программы.
   skillId: text("skill_id").references(() => skills.id, { onDelete: "cascade" }),
@@ -437,6 +439,7 @@ export const taskPhotos = pgTable("task_photos", {
 }));
 
 export const attempts = pgTable("attempts", {
+  courseRevision: text("course_revision"),
   id: text("id").primaryKey(),
   studentId: text("student_id")
     .notNull()

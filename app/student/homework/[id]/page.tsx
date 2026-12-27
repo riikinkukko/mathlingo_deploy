@@ -26,7 +26,7 @@ export default async function HomeworkPage(props: { params: Promise<{ id: string
 
   const status = await homeworkStatus(hw, user.id);
 
-  const fullProblems = (await Promise.all(hw.problemIds.map((pid) => getProblem(pid)))).filter(
+  const fullProblems = (await Promise.all(hw.problemIds.map((pid) => getProblem(pid, hw.createdAt)))).filter(
     (p): p is NonNullable<typeof p> => !!p
   );
 
@@ -36,7 +36,7 @@ export default async function HomeworkPage(props: { params: Promise<{ id: string
       skillTitle: problem.skillId ? (await getSkill(problem.skillId))?.title ?? "" : "Своя задача",
     }))
   );
-  const states = await computeProblemStates(user.id, fullProblems);
+  const states = await computeProblemStates(user.id, fullProblems, true);
 
   // Таймер: только если у задания задан лимит и оно ещё не полностью решено —
   // сессия фиксирует момент старта, чтобы обновление страницы не сбрасывало отсчёт.
@@ -51,6 +51,7 @@ export default async function HomeworkPage(props: { params: Promise<{ id: string
   return (
     <div className="min-h-screen bg-paper px-4 pb-16 pt-[max(1rem,var(--app-sat))]">
       <AssignmentFlow
+        homeworkId={hw.id}
         title={hw.title}
         kind={hw.kind}
         allowHints={hw.allowHints}

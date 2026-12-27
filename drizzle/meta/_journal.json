@@ -379,6 +379,13 @@
       "when": 1797019200000,
       "tag": "0058_exam_mistake_dismissals",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797451200000,
+      "tag": "0059_course_editions",
+      "breakpoints": true
     }
   ]
 }

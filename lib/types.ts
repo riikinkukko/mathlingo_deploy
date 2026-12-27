@@ -71,6 +71,10 @@ export interface ParentLink {
 export type AnswerType = "NUMBER" | "CHOICE" | "DETAILED";
 
 export interface Problem {
+  course?: import("./course").Course;
+  legacyScale?: boolean;
+  revisedContent?: boolean;
+  previousNumber?: number | null;
   id: string;
   // Не задан для "своих" задач, которые учитель написал прямо при создании
   // домашки/контрольной (не из банка навыков) — они не входят ни в один
@@ -172,6 +176,7 @@ export interface Skill {
 }
 
 export interface Attempt {
+  courseRevision?: string;
   id: string;
   studentId: string;
   problemId: string;

@@ -1,3 +1,5 @@
+import { COURSE_REVISION } from "../lib/course";
+import { prepareCourse } from "./content/course-19";
 import * as schema from "../lib/db/schema";
 import { hashPassword } from "../lib/auth";
 import { DB, Skill } from "../lib/types";
@@ -8797,54 +8799,9 @@ function reportSeedSuccess(isFreshInstall: boolean) {
   }
 }
 
-/**
- * Записывает накопленный в памяти объект db в Postgres.
- *
- * Контент (topics/subtopics/skills/problems) — ВСЕГДА upsert (insert ...
- * on conflict do update): у каждой строки стабильный id, повторный запуск
- * безопасно обновляет существующие строки и добавляет новые, но НИКОГДА не
- * удаляет — иначе внешние ключи из attempts/homeworks (ON DELETE CASCADE)
- * утащили бы за собой реальный прогресс учеников.
- *
- * Пользовательские данные (users/parentLinks/attempts/homeworks/...) —
- * пишутся только при первом запуске (isFreshInstall). При повторном запуске
- * эти таблицы просто не трогаются вообще — они уже надёжно живут в Postgres.
- */
-/** Планиметрия: ответ-число — №1 ЕГЭ, развёрнутое решение — №18 (то же
- * делает миграция 0025 для уже заполненной базы). */
-function normalizePlanimetryNumbers(built: DB) {
-  const plan = built.topics.find((t) => t.title === "Планиметрия");
-  if (!plan) return;
-  const subIds = new Set(built.subtopics.filter((s) => s.topicId === plan.id).map((s) => s.id));
-  const skillIds = new Set(built.skills.filter((sk) => subIds.has(sk.subtopicId)).map((sk) => sk.id));
-  for (const p of built.problems) {
-    if (p.skillId && skillIds.has(p.skillId)) p.egeTaskNumber = p.answerType === "DETAILED" ? 18 : 1;
-  }
-}
-
-/**
- * Номера в этом файле записаны по ЕГЭ-2026 (19 заданий). Переводим в
- * нумерацию ЕГЭ-2027 (20 заданий): 6–11 → 7–12, 13–15 → 14–16, экономика
- * №16 → №13, экстремум №12 убран из экзамена (номер снимаем). Планиметрия
- * (1 и 18), задание 17 и параметры (19) уже в новой нумерации. То же для
- * заполненной базы делает миграция 0037.
- */
-const EGE_2026_TO_2027: Record<number, number | undefined> = {
-  6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 12, 12: undefined, 13: 14, 14: 15, 15: 16, 16: 13,
-};
-const EGE_2027_NATIVE = ["prm_", "d17_", "rv6_", "st15_", "nt20_"];
-function toEge2027Numbers(built: DB) {
-  for (const p of built.problems) {
-    // Контент из scripts/content/* уже размечен по ЕГЭ-2027.
-    if (EGE_2027_NATIVE.some((pre) => p.id.startsWith(pre))) continue;
-    const n = p.egeTaskNumber;
-    if (n != null && n in EGE_2026_TO_2027) p.egeTaskNumber = EGE_2026_TO_2027[n];
-  }
-}
-
 async function writeSeedData(tx: SeedTransaction, built: DB, isFreshInstall: boolean) {
-  toEge2027Numbers(built);
-  normalizePlanimetryNumbers(built);
+  // Обновление существующего банка выполняется только через migrate-course-19.
+  prepareCourse(built);
   for (const t of built.topics) {
     await tx
       .insert(schema.topics)
@@ -8856,10 +8813,7 @@ async function writeSeedData(tx: SeedTransaction, built: DB, isFreshInstall: boo
     await tx
       .insert(schema.subtopics)
       .values(s)
-      .onConflictDoUpdate({
-        target: schema.subtopics.id,
-        set: { topicId: s.topicId, order: s.order, title: s.title },
-      });
+      .onConflictDoNothing();
   }
 
   for (const sk of built.skills) {
@@ -8867,10 +8821,7 @@ async function writeSeedData(tx: SeedTransaction, built: DB, isFreshInstall: boo
     await tx
       .insert(schema.skills)
       .values(row)
-      .onConflictDoUpdate({
-        target: schema.skills.id,
-        set: { subtopicId: row.subtopicId, order: row.order, title: row.title, theoryCards: row.theoryCards },
-      });
+      .onConflictDoNothing();
   }
 
   for (const p of built.problems) {
@@ -8888,27 +8839,12 @@ async function writeSeedData(tx: SeedTransaction, built: DB, isFreshInstall: boo
       difficulty: p.difficulty,
       egeTaskNumber: p.egeTaskNumber ?? null,
       tier: p.tier ?? null,
+      course: p.course,
     };
     await tx
       .insert(schema.problems)
       .values(row)
-      .onConflictDoUpdate({
-        target: schema.problems.id,
-        set: {
-          skillId: row.skillId,
-          text: row.text,
-          answerType: row.answerType,
-          correctAnswer: row.correctAnswer,
-          choices: row.choices,
-          diagram: row.diagram,
-          keyFormula: row.keyFormula,
-          hints: row.hints,
-          explanation: row.explanation,
-          difficulty: row.difficulty,
-          egeTaskNumber: row.egeTaskNumber,
-          tier: row.tier,
-        },
-      });
+      .onConflictDoNothing();
   }
 
   if (!isFreshInstall) return; // пользовательские данные уже в базе — не трогаем
@@ -8935,6 +8871,7 @@ async function writeSeedData(tx: SeedTransaction, built: DB, isFreshInstall: boo
   }
   for (const a of built.attempts) {
     await tx.insert(schema.attempts).values({
+      courseRevision: COURSE_REVISION,
       id: a.id,
       studentId: a.studentId,
       problemId: a.problemId,

@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const user = await requireStudent(req);
   if (user instanceof Response) return user;
-  const body = await readJson<{ problemId?: unknown }>(req, 2_000);
-  const res = await performRevealSolution(user, String(body?.problemId ?? ""));
+  const body = await readJson<{ homeworkId?: unknown; problemId?: unknown }>(req, 2_000);
+  const res = await performRevealSolution(user, String(body?.problemId ?? ""), typeof body?.homeworkId === "string" ? body.homeworkId : undefined);
   if ("error" in res) return fail(res.error);
   return json(res);
 }

@@ -3,6 +3,7 @@
  * /parent и /parent/child/[id]: комментарии к пробникам родителю не отдаём,
  * баланс — только если репетитор включил напоминания об оплате.
  */
+import { getExamMapForStudent } from "../course-pool";
 import { getParentVisibleBalance } from "../parent-balance";
 import {
   computeOverallStats,
@@ -95,6 +96,7 @@ export async function parentChild(parent: User, childId: string) {
   });
 
   return {
+    examMap: await getExamMapForStudent(child.id),
     child: { id: child.id, name: child.name, targetScore: child.targetScore ?? null },
     teacher: teacher ? { name: teacher.name } : null,
     stats: { solved: stats.solvedProblems, accuracy: stats.accuracy, activeDays7: stats.activeDaysLast7 },

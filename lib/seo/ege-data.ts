@@ -8,12 +8,11 @@ import { db } from "../db/client";
 import * as schema from "../db/schema";
 import type { DiagramSpec } from "../types";
 
-export const PART1_LAST = 13;
-
-/** Первичные баллы за задание ЕГЭ-2027 (часть 2 — как в lib/ege-points.ts). */
-export function pointsFor(n: number): number {
-  const part2: Record<number, number> = { 14: 2, 15: 3, 16: 2, 17: 2, 18: 3, 19: 4, 20: 4 };
-  return part2[n] ?? 1;
+import { COURSE_POINTS, EXAM_TASK_COUNT } from "../course";
+import { courseFilter } from "../course-pool";
+export { PART1_LAST } from "../course";
+export function pointsFor(n: number) {
+  return COURSE_POINTS[n-1] ?? 0;
 }
 
 export interface SampleProblem {
@@ -42,7 +41,7 @@ export async function getAllTaskStats(): Promise<Map<number, TaskStats>> {
       join ${schema.skills} s on s.id = p.skill_id
       join ${schema.subtopics} c on c.id = s.subtopic_id
       join ${schema.topics} t on t.id = c.topic_id
-      where p.ege_task_number is not null
+      where p.ege_task_number between 1 and ${EXAM_TASK_COUNT} and p.course->>'category' in ('exam','training') and p.course->>'review' <> 'review'
       group by 1, 2, 3, 4
       order by 1, cnt desc`)
   ).rows as { n: number; skill_id: string; skill_title: string; topic_title: string; cnt: number }[];
@@ -59,7 +58,7 @@ export async function getAllTaskStats(): Promise<Map<number, TaskStats>> {
 }
 
 /**
- * Пример задачи номера: из основных (не «банковских») задач, с чертежом если
+ * Пример задачи номера: из допущенных экзаменационных задач, с чертежом если
  * есть, стабильный — один и тот же при каждой сборке страницы.
  */
 export async function getSampleProblem(n: number): Promise<SampleProblem | null> {
@@ -76,7 +75,7 @@ export async function getSampleProblem(n: number): Promise<SampleProblem | null>
     })
     .from(schema.problems)
     .innerJoin(schema.skills, eq(schema.skills.id, schema.problems.skillId))
-    .where(and(eq(schema.problems.egeTaskNumber, n), isNotNull(schema.problems.explanation)))
+    .where(and(eq(schema.problems.egeTaskNumber, n), courseFilter(), isNotNull(schema.problems.explanation)))
     .orderBy(asc(schema.problems.id))
     .limit(200);
   if (!rows.length) return null;

@@ -7,7 +7,7 @@ import ComboBadge from "./ComboBadge";
 import CompletionCelebration from "./CompletionCelebration";
 
 export default function ReviewFlow({
-  items,
+  items: incoming,
   backHref = "/student",
   mode = "review",
   title,
@@ -24,8 +24,13 @@ export default function ReviewFlow({
    * дашборда которой ученик открыл повторение, либо общий дашборд. */
   backHref?: string;
 }) {
+  // Server Action обновляет очередь репетитора и может повторно отрисовать страницу.
+  // Новая случайная выборка не должна подменять условие в открытой тренировке.
+  const [sessionItems] = useState(incoming);
+  const items = mode === "practice" ? sessionItems : incoming;
   const [index, setIndex] = useState(0);
   const [solvedIds, setSolvedIds] = useState<Set<string>>(new Set());
+  const [sent, setSent] = useState(new Set<string>());
   const [combo, setCombo] = useState(0);
   const [showCelebration, setShowCelebration] = useState(false);
 
@@ -42,6 +47,7 @@ export default function ReviewFlow({
 
   const current = items[index];
   const solved = solvedIds.has(current.problem.id);
+  const pending = sent.has(current.problem.id);
   const stepPct = Math.round(((index + 1) / items.length) * 100);
 
   return (
@@ -60,6 +66,7 @@ export default function ReviewFlow({
           </h1>
           <p className="text-[12px] font-bold text-ink-soft">
             Задача {index + 1} из {items.length} · решено {solvedIds.size}/{items.length}
+            {sent.size > 0 && ` · на проверке ${sent.size}`}
           </p>
         </div>
       </div>
@@ -103,12 +110,13 @@ export default function ReviewFlow({
       <ProblemCard
         key={current.problem.id}
         problem={current.problem}
-        status={solved ? "solved" : "unsolved"}
+        status={pending ? "pending" : solved ? "solved" : "unsolved"}
         allowHints
         source="review"
         onSolved={() => {
           if (mode !== "mistakes" || current.problem.answerType !== "DETAILED") handleSolved(current.problem.id);
         }}
+        onSubmitted={() => setSent((prev) => new Set(prev).add(current.problem.id))}
         onWrong={() => setCombo(0)}
       />
 
@@ -121,11 +129,11 @@ export default function ReviewFlow({
           ← Назад
         </button>
         <button
-          onClick={() => setIndex((i) => Math.min(items.length - 1, i + 1))}
-          disabled={index === items.length - 1}
+          onClick={() => index === items.length - 1 ? window.location.assign(backHref) : setIndex(index + 1)}
+          disabled={index === items.length - 1 && !pending}
           className="btn-secondary flex-1 disabled:opacity-30"
         >
-          {solved ? "Далее →" : "Пропустить →"}
+          {pending && index === items.length - 1 ? "Вернуться" : pending || solved ? "Далее →" : "Пропустить →"}
         </button>
       </div>
 

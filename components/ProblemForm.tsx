@@ -1,5 +1,6 @@
 "use client";
 
+import { EXAM_TASK_COUNT } from "@/lib/course";
 import { useState } from "react";
 import { Problem } from "@/lib/types";
 import ZoomDiagram from "@/components/diagrams/ZoomDiagram";
@@ -107,7 +108,7 @@ export default function ProblemForm({
             name="egeTaskNumber"
             type="number"
             min={1}
-            max={20}
+            max={EXAM_TASK_COUNT}
             defaultValue={problem?.egeTaskNumber ?? ""}
           />
         </div>

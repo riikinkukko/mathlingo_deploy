@@ -107,7 +107,7 @@ export async function getMockImages(mockId: string, executor: typeof db | MockTr
 }
 
 export async function getMockProblems(m: MockAttemptRow): Promise<Map<string, Problem>> {
-  const problems = await Promise.all(m.items.map((it) => it.reference?.problem ?? getProblem(it.problemId)));
+  const problems = await Promise.all(m.items.map((it) => it.reference?.problem ?? getProblem(it.problemId, "legacy")));
   return new Map(problems.filter((p): p is Problem => !!p).map((p) => [p.id, p]));
 }
 

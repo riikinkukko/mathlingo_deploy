@@ -108,6 +108,7 @@ export default function ReviewOne() {
         {showSolution ? <MathText>{r.problem.solution}</MathText> : null}
       </Card>
 
+      {r.criteria?.map(c => <T key={c.points} size={13}>{c.points} б. · {c.text}</T>)}
       {r.maxPoints ? (
         <Card style={{ gap: 8 }}>
           <T w="extrabold" size={12} color={C.inkSoft}>

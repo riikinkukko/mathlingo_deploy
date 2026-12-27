@@ -1,3 +1,4 @@
+import { courseLabel } from "@/lib/course";
 import MathText from "@/components/MathText";
 import TemplateList from "./TemplateList";
 import { listTemplates } from "@/lib/templates";
@@ -255,6 +256,7 @@ export default async function NewHomeworkPage(
                                         />
                                         <span className="min-w-0 flex-1 text-ink-soft">
                                           <MathText className="text-ink">{p.text}</MathText>
+                                          {p.course && <span className="text-[11px] font-bold">{courseLabel(p.course)}</span>}
                                           {p.egeTaskNumber && (
                                             <span className="ml-2 text-[11px] font-bold text-amber-dark">ЕГЭ №{p.egeTaskNumber}</span>
                                           )}

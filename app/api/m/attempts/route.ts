@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   const user = await requireStudent(req);
   if (user instanceof Response) return user;
   // Фото решения сжимается в приложении до ~650 КБ.
-  const body = await readJson<{ problemId?: unknown; answer?: unknown; source?: unknown; image?: unknown; answeredAt?: unknown }>(
+  const body = await readJson<{ problemId?: unknown; homeworkId?: unknown; answer?: unknown; source?: unknown; image?: unknown; answeredAt?: unknown }>(
     req,
     1_000_000
   );
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
   // решает, принять ли это время (offlineAnswerTime).
   const answeredAt = typeof body.answeredAt === "number" ? new Date(body.answeredAt) : undefined;
   const result = await performSubmitAttempt(user, problemId, answer, source, typeof image === "string" ? image : null, {
+    homeworkId: typeof body.homeworkId === "string" ? body.homeworkId : undefined,
     answeredAt,
   });
   if ("error" in result) return fail(String(result.error));

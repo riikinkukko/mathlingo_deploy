@@ -19,6 +19,7 @@ export interface PHome {
 }
 
 export interface PChild {
+  examMap?: {n:number;total:number;solved:number;models:number}[];
   child: { id: string; name: string; targetScore: number | null };
   teacher: { name: string } | null;
   stats: { solved: number; accuracy: number; activeDays7: number };

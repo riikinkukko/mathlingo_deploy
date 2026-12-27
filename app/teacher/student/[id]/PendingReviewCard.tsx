@@ -32,7 +32,7 @@ export default function PendingReviewCard({
   const [pending, startTransition] = useTransition();
   const [hasDraft, setHasDraft] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const maxPoints = maxPointsForTask(review.problem.egeTaskNumber, review.problem.id);
+  const maxPoints = maxPointsForTask(review.problem.egeTaskNumber, review.problem.id, review.problem.legacyScale);
   const [score, setScore] = useState<number | null>(null);
   const suggested = defaultDecisionForScore(score, maxPoints);
   const fullScore = score !== null && score >= maxPoints;

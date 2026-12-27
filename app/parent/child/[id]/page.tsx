@@ -25,6 +25,8 @@ import StudentDynamicsSection from "@/components/StudentDynamicsSection";
 import ParentShell from "@/components/ParentShell";
 import GradeBadge from "@/components/GradeBadge";
 import CollapsibleSection from "@/components/CollapsibleSection";
+import ExamMap from "@/components/ExamMap";
+import { getExamMapForStudent } from "@/lib/queries";
 import SkillsProgressSummary from "@/components/SkillsProgressSummary";
 import RecentList from "@/components/RecentList";
 import { pluralRu } from "@/lib/pluralize";
@@ -232,6 +234,7 @@ export default async function ChildDetailPage(
           title="Прогресс по навыкам"
           summary={`решено ${stats.solvedProblems} ${pluralRu(stats.solvedProblems, ["задача", "задачи", "задач"])}`}
         >
+          <ExamMap practice={false} rows={await getExamMapForStudent(child.id)} />
           <SkillsProgressSummary curriculum={curriculum} progress={progress} />
         </CollapsibleSection>
 

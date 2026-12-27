@@ -7,11 +7,11 @@
  *  • «Тренировка по номеру ЕГЭ» — подборка задач одного номера (клетка на
  *    карте экзамена): сначала ещё не решённые, потом остальные.
  *
- * Только задачи с навыком и кратким ответом: их проверка мгновенная, а доступ
- * через "review" проверяет queries.canStudentAccessProblem (Free-ограничения).
- * Верный ответ закрывает ошибку и кладёт задачу в интервальное повторение.
+ * Развёрнутые решения идут в обычную очередь проверки.
  */
-import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { coursePool } from "./course-pool";
+export { EXAM_TASK_COUNT } from "./course";
+import { inArray } from "drizzle-orm";
 import { db } from "./db/client";
 import * as schema from "./db/schema";
 import {
@@ -26,7 +26,7 @@ import type { Problem, User } from "./types";
 
 export const MISTAKE_PRACTICE_SIZE = 10;
 export const NUMBER_PRACTICE_SIZE = 8;
-export const EXAM_TASK_COUNT = 20;
+
 
 export interface PracticeItem {
   problem: Problem;
@@ -86,36 +86,13 @@ export async function getMistakePractice(user: User, problemId?: string): Promis
 /** Подборка по номеру ЕГЭ: сначала не решённые верно, потом остальные. */
 export async function getNumberPractice(
   user: User,
-  n: number
+  n: number,
+  training = false
 ): Promise<{ items: PracticeItem[]; total: number; solved: number; locked: number }> {
-  const rows = (
-    await db
-      .select()
-      .from(schema.problems)
-      .where(
-        and(
-          eq(schema.problems.egeTaskNumber, n),
-          isNotNull(schema.problems.skillId),
-          ne(schema.problems.answerType, "DETAILED")
-        )
-      )
-  ).map(mapProblem);
-  const solvedRows = rows.length
-    ? await db
-        .selectDistinct({ id: schema.attempts.problemId })
-        .from(schema.attempts)
-        .where(
-          and(
-            eq(schema.attempts.studentId, user.id),
-            eq(schema.attempts.isCorrect, true),
-            inArray(
-              schema.attempts.problemId,
-              rows.map((r) => r.id)
-            )
-          )
-        )
-    : [];
-  const solved = new Set(solvedRows.map((r) => r.id));
+  const pool = await coursePool(user.id,n,training);
+  const rows = pool.length ? (await db.select().from(schema.problems)
+    .where(inArray(schema.problems.id,pool.map(r=>r.id)))).map(mapProblem) : [];
+  const solved = new Set(pool.filter(r=>r.solved).map(r=>r.id));
   const allowed = await accessibleFilter(user, rows);
   // Перемешиваем, чтобы каждая тренировка была чуть другой, но не решённые — вперёд.
   const shuffled = [...allowed].sort(() => Math.random() - 0.5);

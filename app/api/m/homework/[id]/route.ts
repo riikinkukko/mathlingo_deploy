@@ -19,8 +19,8 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
   const hw = await getHomeworkById(id);
   if (!hw || hw.studentId !== user.id) return fail("Задание не найдено", 404);
 
-  const problems = (await Promise.all(hw.problemIds.map((pid) => getProblem(pid)))).filter((p): p is Problem => !!p);
-  const [status, states] = await Promise.all([homeworkStatus(hw, user.id), computeProblemStates(user.id, problems)]);
+  const problems = (await Promise.all(hw.problemIds.map((pid) => getProblem(pid, hw.createdAt)))).filter((p): p is Problem => !!p);
+  const [status, states] = await Promise.all([homeworkStatus(hw, user.id), computeProblemStates(user.id, problems, true)]);
   let deadlineAt: string | null = null;
   if (hw.timeLimitMinutes && !status.complete) {
     const session = await getOrCreateAssignmentSession(hw.id, user.id);

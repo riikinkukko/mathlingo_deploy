@@ -37,6 +37,7 @@ type Feedback =
 export default function ProblemCard({
   problem,
   state,
+  homeworkId,
   source,
   allowHints = true,
   canAskTeacher = false,
@@ -45,6 +46,7 @@ export default function ProblemCard({
 }: {
   problem: MobileProblem;
   state?: ProblemStateM;
+  homeworkId?: string;
   source: Source;
   allowHints?: boolean;
   canAskTeacher?: boolean;
@@ -103,7 +105,7 @@ export default function ProblemCard({
     if (!value && !(isDetailed && photo)) return "other";
     setBusy(true);
     try {
-      const r = await submitAnswer(problem, value, source, isDetailed ? photo : null);
+      const r = await submitAnswer(problem, value, source, isDetailed ? photo : null, homeworkId);
       onSubmitted?.(r);
       if (r.kind === "correct") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -141,7 +143,7 @@ export default function ProblemCard({
   async function reveal() {
     setBusy(true);
     try {
-      const r = await api<{ explanation: string; correctAnswer: string }>("/api/m/reveal", { body: { problemId: problem.id } });
+      const r = await api<{ explanation: string; correctAnswer: string }>("/api/m/reveal", { body: { problemId: problem.id, homeworkId } });
       setFeedback({ kind: "correct", explanation: r.explanation, correctAnswer: r.correctAnswer });
     } catch (e) {
       say("Не получилось", errorText(e));
@@ -199,6 +201,7 @@ export default function ProblemCard({
         </View>
       ) : null}
 
+      {problem.courseLabel ? <T size={12} color={C.inkSoft}>{problem.courseLabel}</T> : null}
       <MathText>{problem.text}</MathText>
       {problem.photoPath ? <TaskPhoto path={problem.photoPath} /> : null}
 

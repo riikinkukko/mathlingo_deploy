@@ -13,6 +13,7 @@ type Source = "lesson" | "assignment" | "review";
 interface Queued {
   problemId: string;
   answer: string;
+  homeworkId?: string;
   source: Source;
   at: number;
 }
@@ -43,10 +44,11 @@ export async function submitAnswer(
   problem: MobileProblem,
   answer: string,
   source: Source,
-  image?: string | null
+  image?: string | null,
+  homeworkId?: string
 ): Promise<SubmitResult> {
   try {
-    const res = await api<AttemptResult>("/api/m/attempts", { body: { problemId: problem.id, answer, source, image } });
+    const res = await api<AttemptResult>("/api/m/attempts", { body: { problemId: problem.id, answer, source, image, homeworkId } });
     return res;
   } catch (e) {
     if (!(e instanceof ApiError && e.offline) || !problem.check || image) throw e;
@@ -60,7 +62,7 @@ export async function submitAnswer(
       if (energy !== null && energy <= 0) return { kind: "no_energy" };
       if (energy !== null) spendCachedEnergy();
     }
-    q.push({ problemId: problem.id, answer, source, at: Date.now() });
+    q.push({ problemId: problem.id, answer, source, homeworkId, at: Date.now() });
     await writeQueue(q);
     if (answerFingerprint(problem.id, answer) === problem.check) {
       return { kind: "correct", explanation: "", correctAnswer: answer, offline: true };
@@ -98,7 +100,7 @@ export async function flushQueue(): Promise<number> {
       try {
         const r = await api<AttemptResult>("/api/m/attempts", {
           // Время решения — чтобы ответ попал в тот день, когда решён (серия).
-          body: { problemId: item.problemId, answer: item.answer, source: item.source, answeredAt: item.at },
+          body: { problemId: item.problemId, answer: item.answer, source: item.source, homeworkId: item.homeworkId, answeredAt: item.at },
         });
         // Сервер не принял из-за энергии — ответ не выбрасываем: оставляем в
         // очереди и пробуем позже, когда энергия восстановится.
